@@ -36,8 +36,8 @@ Unresolved variables, unset conditions, unknown styles, missing includes, and re
 
    It expands includes the way the adapter does and reports, per target:
    - `literal-variable`: no value for the target, or Use Document Value on
-   - `hyphen-variable`: a name with `-`, not substituted before ePublisher 2027.1
-   - `indented-variable`: on list content indented four or more spaces, such as a list item's continuation paragraph, not substituted before ePublisher 2027.1
+   - `hyphen-variable`: a name with `-`, not substituted before ePublisher 2027.1 (pre-release)
+   - `indented-variable`: on list content indented four or more spaces, such as a list item's continuation paragraph, not substituted before ePublisher 2027.1 (pre-release)
    - `unset-condition`: no visibility for the target, or Use document value on
    - `include-only-link`: a link to a file that comes in only by include
 

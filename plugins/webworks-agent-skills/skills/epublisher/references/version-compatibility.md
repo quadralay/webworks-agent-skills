@@ -4,7 +4,7 @@ Check the user's ePublisher version before recommending anything listed here. Tw
 
 ## Features by Version
 
-### ePublisher 2027.1
+### ePublisher 2027.1 (pre-release)
 
 **Input adapters:**
 
