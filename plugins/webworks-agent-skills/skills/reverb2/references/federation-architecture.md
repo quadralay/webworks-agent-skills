@@ -228,8 +228,8 @@ Two composition topics live outside this reference on purpose:
   `Jobs/@target`, else auto-detection among the targets that member itself
   declares; never a silent first match, and every member must select the same
   format). That is job-artifact behavior, not output structure: see the
-  automap skill's `references/composition-jobs.md` § "Output target selection
-  (determinant)". The end-user framing is the *Output target* entry in the
+  automap skill's `references/composition-jobs.md` § "Output Target
+  Selection". The end-user framing is the *Output target* entry in the
   docs topic `output-formats/webworks-reverb-20/reverb-federated-parcels.md`.
 - **The `.wacj` grammar** — members, roles, destinations, inline deploy
   settings, and CLI dispatch: also the automap skill's

@@ -1,22 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Project xmlns="urn:WebWorks-Publish-Project" Version="1.0">
+<Project xmlns="urn:WebWorks-Publish-Project" Version="1.1.2.0" RuntimeVersion="2026.1" FormatVersion="{Current}">
   <Formats>
-    <Format Name="WebWorks Reverb 2.0" Type="Application">
-      <FormatSettings>
-        <Setting Name="locale" Value="en" />
-        <Setting Name="show-first-document" Value="true" />
-        <Setting Name="header-generate" Value="true" />
-      </FormatSettings>
+    <Format TargetName="WebWorks Reverb 2.0" Name="WebWorks Reverb 2.0" Type="Application" TargetID="Lf3DjZlhl_A">
+      <OutputDirectory>Output\WebWorks Reverb 2.0</OutputDirectory>
     </Format>
-    <Format Name="PDF - XSL-FO" Type="Document">
-      <FormatSettings>
-        <Setting Name="paper-size" Value="letter" />
-        <Setting Name="margins" Value="1in" />
-      </FormatSettings>
+    <Format TargetName="PDF - XSL-FO" Name="PDF - XSL-FO" Type="Application" TargetID="Pq7RtUvWxYz">
+      <OutputDirectory>Output\PDF - XSL-FO</OutputDirectory>
     </Format>
   </Formats>
-  <FileTypeMappings>
-    <Mapping Extension=".md" Adapter="Markdown" />
-    <Mapping Extension=".docx" Adapter="Word" />
-  </FileTypeMappings>
+  <FormatConfigurations>
+    <FormatConfiguration TargetID="Lf3DjZlhl_A">
+      <FormatSettings>
+        <FormatSetting Name="file-processing-pretty-print" Value="true" />
+        <FormatSetting Name="show-first-document" Value="true" />
+      </FormatSettings>
+    </FormatConfiguration>
+  </FormatConfigurations>
 </Project>

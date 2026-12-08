@@ -17,10 +17,10 @@ Findings (one line each, grouped by target):
     literal-variable    $name; has no value for the target, or Use Document
                         Value is on: it is published as the literal $name;
     hyphen-variable     $name-with-hyphen; is not substituted before
-                        ePublisher 2027.1
+                        ePublisher 2027.1 (pre-release)
     indented-variable   $name; on list content indented four or more spaces
                         (such as a list item's continuation paragraph) is
-                        not substituted before ePublisher 2027.1
+                        not substituted before ePublisher 2027.1 (pre-release)
     unset-condition     condition has no value for the target, or Use Document
                         Value is on: both <!--condition:x--> and
                         <!--condition:!x--> content is published

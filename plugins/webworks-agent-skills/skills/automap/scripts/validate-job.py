@@ -14,7 +14,7 @@ Features:
     - Stationery reference validation
     - Target configuration validation
     - Optional document existence check
-    - Optional format name validation against Stationery
+    - Optional target name validation against Stationery
     - Composition jobs (.wacj): member/role/build grammar, output target
       selection, MergeSettings spec, destination and inline destination
       definitions, plus an optional cross-check of .waj members
@@ -55,6 +55,9 @@ from lib.wacj import (  # noqa: E402
     TARGET_SOURCE_MEMBER, extract_composition_info, is_composition_path,
     iter_spec, spec_group_names, unknown_spec_children,
 )
+
+# <Target formatType> values AutoMap parses (FormatInfo.FormatType; case-sensitive)
+FORMAT_TYPES = ('Application', 'User', 'Project')
 
 # Exit codes
 EXIT_SUCCESS = 0
@@ -310,7 +313,9 @@ def validate_documents_exist(root: Element, job_dir: Path) -> ValidationResult:
 
 
 def validate_targets_element(root: Element) -> ValidationResult:
-    """Check that the Targets element exists with at least one target."""
+    """Check the Targets element and each target's attributes as AutoMap
+    reads them (Target.cs): AutoMap drops a target with an empty name or
+    format, or a formatType that is not Application, User, or Project."""
     result = ValidationResult("Build targets")
 
     targets = root.find('Targets')
@@ -321,26 +326,41 @@ def validate_targets_element(root: Element) -> ValidationResult:
     if not target_list:
         return result.fail_check("No <Target> elements found")
 
-    enabled = sum(1 for t in target_list if t.get('build', 'True') == 'True')
+    enabled = sum(1 for t in target_list if t.get('build', 'True').lower() == 'true')
 
+    dropped = []
     for target in target_list:
-        if not target.get('name'):
-            result.add_warning("Target missing 'name' attribute")
-        if not target.get('format'):
-            result.add_warning(f"Target '{target.get('name', '?')}' missing 'format' attribute")
+        name = target.get('name', '')
+        format_type = target.get('formatType', '')
+        if not name:
+            dropped.append("a target has no 'name'")
+        elif not target.get('format'):
+            dropped.append(f"Target '{name}' has no 'format'")
+        elif format_type and format_type not in FORMAT_TYPES:
+            dropped.append(f"Target '{name}' has formatType '{format_type}' "
+                           f"(AutoMap accepts {', '.join(FORMAT_TYPES)})")
+
+    if dropped:
+        for message in dropped:
+            result.add_warning(f"{message}; AutoMap drops this target")
+        return result.fail_check(f"{len(dropped)} of {len(target_list)} targets invalid")
 
     return result.pass_check(f"{len(target_list)} targets ({enabled} enabled)")
 
 
-def validate_target_formats(root: Element, stationery_path: Path) -> ValidationResult:
-    """Validate that target format names exist in the Stationery."""
-    result = ValidationResult("Format names")
+def validate_target_names(root: Element, stationery_path: Path) -> ValidationResult:
+    """Check that each job target names a target the Stationery defines.
+
+    AutoMap matches a job target to the Stationery's <Format TargetName> by
+    name, ignoring case, and stops the build when the Stationery lacks it
+    (AutomapCLI.CreateTargets). The 'format' attribute is not matched.
+    """
+    result = ValidationResult("Target names")
 
     if not stationery_path.exists():
         result.add_warning("Skipped - Stationery not found")
         return result.pass_check("(skipped)")
 
-    # Parse stationery to get format names
     try:
         tree = ET.parse(str(stationery_path))
         stationery_root = tree.getroot()
@@ -348,40 +368,28 @@ def validate_target_formats(root: Element, stationery_path: Path) -> ValidationR
         result.add_warning(f"Failed to parse Stationery: {e}")
         return result.pass_check("(skipped)")
 
-    # Get available format names
     ns = {'ep': 'urn:WebWorks-Publish-Project'}
     format_elements = stationery_root.findall('.//ep:Format', ns)
     if not format_elements:
         format_elements = list(stationery_root.iter('Format'))
 
-    available_formats = set(f.get('Name', '') for f in format_elements)
+    available = [f.get('TargetName', '') for f in format_elements if f.get('TargetName')]
+    available_folded = {name.casefold() for name in available}
 
-    # Check job targets
     targets = root.find('Targets')
     if targets is None:
         return result.pass_check("(no targets)")
 
-    invalid = []
-    valid = 0
+    missing = [t.get('name', '') for t in targets.findall('Target')
+               if t.get('name', '').casefold() not in available_folded]
 
-    for target in targets.findall('Target'):
-        format_name = target.get('format', '')
-        if format_name in available_formats:
-            valid += 1
-        else:
-            invalid.append(format_name)
+    if missing:
+        for name in missing:
+            result.add_warning(f"Target not defined by the Stationery: {name}")
+        result.add_warning(f"Stationery targets: {', '.join(available) or '(none)'}")
+        return result.fail_check(f"{len(missing)} target(s) missing from the Stationery")
 
-    if invalid:
-        for name in invalid:
-            result.add_warning(f"Format not in Stationery: {name}")
-        result.add_warning(f"Available: {', '.join(available_formats)}")
-
-    if valid > 0 and not invalid:
-        return result.pass_check(f"All {valid} formats valid")
-    elif valid > 0:
-        return result.pass_check(f"{valid} valid, {len(invalid)} invalid")
-    else:
-        return result.fail_check("No valid formats")
+    return result.pass_check("All targets defined by the Stationery")
 
 
 def validate_composition_root(root: Element) -> ValidationResult:
@@ -767,7 +775,7 @@ Examples:
     # Check document existence
     %(prog)s --check-documents job.waj
 
-    # Validate formats against Stationery
+    # Check target names against the Stationery
     %(prog)s --check-stationery job.waj
 
     # Full validation
@@ -786,7 +794,7 @@ Examples:
     parser.add_argument('-d', '--check-documents', action='store_true',
                         help='Check that referenced documents exist (.waj)')
     parser.add_argument('-s', '--check-stationery', action='store_true',
-                        help='Validate format names against Stationery (.waj)')
+                        help='Check target names against the Stationery (.waj)')
     parser.add_argument('-m', '--check-members', action='store_true',
                         help='Check member jobs exist and cross-check their '
                              'output target and destination (.wacj)')
@@ -843,9 +851,9 @@ Examples:
     # Check 7: Targets element
     results.append(validate_targets_element(root))
 
-    # Check 8: Format validation (optional)
+    # Check 8: Target names against the Stationery (optional)
     if args.check_stationery:
-        results.append(validate_target_formats(root, stationery_path))
+        results.append(validate_target_names(root, stationery_path))
 
     # Print results
     return print_report(results, args.job_file, args.verbose)

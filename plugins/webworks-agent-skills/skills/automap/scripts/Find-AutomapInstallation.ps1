@@ -3,10 +3,11 @@
 Detects the WebWorks ePublisher AutoMap CLI installation on Windows.
 
 .DESCRIPTION
-Searches the Windows registry (64-bit and 32-bit hives), then falls back to
-well-known filesystem locations. Both methods record the AutoMap
-Administrator executable; the result is normalized to the CLI executable
-(WebWorks.Automap.exe) for headless automation.
+Searches the Windows registry (64-bit and 32-bit hives). Each version key's
+ExePath names the AutoMap Administrator executable; the result is normalized
+to the CLI executable (WebWorks.Automap.exe) beside it. Only when no
+registry key has an ExePath value does it look for the CLI executable in the
+default Program Files locations.
 
 When multiple versions are installed, the highest version wins; on a version
 tie the 64-bit installation is preferred.
@@ -108,7 +109,7 @@ for ($hiveIndex = 0; $hiveIndex -lt $registryHives.Count; $hiveIndex++) {
     }
 }
 
-# --- Filesystem fallback (only when the registry yields nothing usable) ---
+# --- Filesystem fallback (only when no registry key has an ExePath) ---
 if ($candidates.Count -eq 0) {
     Write-Verbose 'Registry detection found no candidates; trying filesystem...'
 

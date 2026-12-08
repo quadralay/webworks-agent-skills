@@ -29,7 +29,7 @@
     </Target>
     <Target name="PDF - XSL-FO"
             format="PDF - XSL-FO"
-            formatType="Document"
+            formatType="Application"
             build="False"
             destination=""
             cleanOutput="False" />
