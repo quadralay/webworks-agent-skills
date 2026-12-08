@@ -6,7 +6,7 @@ Audit the advanced customizations (overrides) in a WebWorks ePublisher project
 against an installed format build, and surface UPSTREAM DRIFT so customizations
 can be reconciled on upgrade.
 
-Three subcommands:
+Subcommands:
 
     enumerate   List every override and classify it (forked-copy vs net-new).
     discover    "Sub-audit": fingerprint each forked-copy override against ALL
@@ -15,6 +15,10 @@ Three subcommands:
                 unknown-baseline (Mode B) project toward a known one (Mode A).
     audit       Full pass: lock state, classification, and per-file drift summary
                 using the resolved-or-discovered baseline.
+    cleanup     Removal recommendations (retired, orphan, cruft, redundant).
+    drift       3-way verdict per forked override (--from-version -> --to-version).
+    reconcile   Apply cleanup + drift. Dry-run unless --apply; --apply backs up
+                every changed/deleted file and writes reconcile-manifest.json.
 
 Key concepts (see issue quadralay/webworks-agent-skills#105):
 
@@ -37,7 +41,7 @@ Key concepts (see issue quadralay/webworks-agent-skills#105):
     intentions, the `discover` sub-audit recovers the true fork-point so the
     override-vs-fork-point diff reveals those intentions regardless of markers.
 
-This is a Phase-1 (report-only) prototype. It makes no writes to the project.
+Only `reconcile --apply` writes to the project.
 """
 
 import sys
@@ -76,6 +80,11 @@ DEFAULT_ANNOTATION_PATTERNS = [r"\bEPUB\d+\b", r"\bWEBWORKS\b"]
 
 # Folders inside a project that hold overrides.
 OVERRIDE_CONTAINERS = ("Formats", "Targets")
+
+# Project Formats\<name>\ folders that are resolver levels, not output formats:
+# Shared (wwtransform:), Helpers (wwhelper:), Adapters (wwadapter:).
+# Source: Publish/Core/Format/FormatLibraryInfo.cs (CreateUriMapper).
+NON_FORMAT_SCOPES = ("Shared", "Helpers", "Adapters")
 
 # SCSS/text extensions we treat as text for diffing/fingerprinting.
 TEXT_SUFFIXES = {
@@ -208,7 +217,7 @@ def enumerate_overrides(project: ProjectInfo) -> list[Override]:
             if not scope_dir.is_dir():
                 continue
             scope_name = scope_dir.name
-            # .base folders are packaged defaults (level 3), not customizations.
+            # .base folders are Stationery snapshots, not customizations.
             if scope_name.endswith(".base"):
                 continue
             if container == "Formats":
@@ -234,12 +243,33 @@ def enumerate_overrides(project: ProjectInfo) -> list[Override]:
     return overrides
 
 
-def baseline_file_for(ov: Override, install_version_dir: Path) -> Optional[Path]:
-    """Where this override's counterpart lives in an installed version."""
+def baseline_candidates(ov: Override, install_version_dir: Path) -> list[Path]:
+    """Installation paths that could hold this override's counterpart, in the
+    resolver's probe order (Publish/Core/Format/FormatLibraryInfo.cs)."""
+    formats = install_version_dir / "Formats"
+    if ov.level == "format" and ov.scope_name in ("Helpers", "Adapters"):
+        return [install_version_dir / ov.scope_name / ov.rel_path]
+    if ov.level == "format" and ov.scope_name == "Shared":
+        return [formats / "Shared" / ov.rel_path]
     if not ov.format_name:
-        return None
-    candidate = install_version_dir / "Formats" / ov.format_name / ov.rel_path
-    return candidate
+        return []
+    head, _, rest = ov.rel_path.partition("/")
+    if rest and head == "Shared":
+        return [formats / ov.format_name / "Shared" / rest, formats / "Shared" / rest]
+    if rest and head in ("Helpers", "Adapters"):
+        return [formats / ov.format_name / head / rest, formats / head / rest,
+                install_version_dir / head / rest]
+    return [formats / ov.format_name / ov.rel_path]
+
+
+def baseline_file_for(ov: Override, install_version_dir: Path) -> Optional[Path]:
+    """Where this override's counterpart lives in an installed version: the
+    first existing candidate, else the primary one (callers check is_file)."""
+    candidates = baseline_candidates(ov, install_version_dir)
+    for c in candidates:
+        if c.is_file():
+            return c
+    return candidates[0] if candidates else None
 
 
 def classify_overrides(overrides: list[Override], baseline_root: Path) -> None:
@@ -524,7 +554,7 @@ WWPAGE_ATTR_REF = re.compile(r'wwpage:attribute-[A-Za-z0-9-]+="([^"]+)"')
 FTI_NAME_DEF = re.compile(r'name="([^"]+)"')
 
 # Canonical custom-variable prefix (reverb2 skill). Projects substitute their
-# own company abbreviation (e.g. webworks_, dicad_); we auto-detect it rather
+# own company abbreviation (e.g. webworks_, acme_); we auto-detect it rather
 # than assume. This is only the default seed for reporting.
 CANONICAL_PREFIX = "theme"
 
@@ -680,12 +710,15 @@ class DanglingFinding:
     verdict: str            # "negative-drift" | "undefined-custom"
 
 
-def build_baseline_corpus(baseline_root: Optional[Path], format_name: str,
+def build_baseline_corpus(baseline_root: Optional[Path], format_names: list[str],
                           overrides: list[Override]) -> str:
     parts: list[str] = []
-    if baseline_root and format_name:
-        fmt_dir = baseline_root / "Formats" / format_name
-        if fmt_dir.is_dir():
+    if baseline_root and format_names:
+        # Shared holds pagetemplate.xsl, which implements the wwpage:attribute-* values.
+        dirs = [baseline_root / "Formats" / n for n in format_names if n != "Shared"]
+        for fmt_dir in dirs + [baseline_root / "Formats" / "Shared"]:
+            if not fmt_dir.is_dir():
+                continue
             for f in fmt_dir.rglob("*"):
                 if f.is_file() and is_text_file(f):
                     try:
@@ -700,8 +733,8 @@ def build_baseline_corpus(baseline_root: Optional[Path], format_name: str,
 
 
 def check_dangling_references(overrides: list[Override], baseline_root: Optional[Path],
-                              format_name: str, ann_patterns: list[re.Pattern]) -> list[DanglingFinding]:
-    corpus = build_baseline_corpus(baseline_root, format_name, overrides)
+                              format_names: list[str], ann_patterns: list[re.Pattern]) -> list[DanglingFinding]:
+    corpus = build_baseline_corpus(baseline_root, format_names, overrides)
     refs: dict[str, list[str]] = {}
     ref_annotated: dict[str, bool] = {}
     for o in overrides:
@@ -734,20 +767,13 @@ def check_dangling_references(overrides: list[Override], baseline_root: Optional
 # and cruft/duplicate files. Aggressive by design -- migration step 1 is a
 # baseline commit/copy, so the original state is always recoverable.
 # --------------------------------------------------------------------------- #
-# Formats no longer supported. Their overrides should be removed wholesale;
-# computing drift for them is not useful. (Maintained list.)
+# Formats WebWorks recommends moving off (to WebWorks Reverb 2.0). Both still
+# ship, so the product doesn't mark them retired; cleanup recommends removing
+# their overrides wholesale and drift skips them. (Maintained list.)
 RETIRED_FORMATS = {
     "WebWorks Help 5.0",
-    "WebWorks Help",
-    "WebWorks Reverb",        # Reverb 1.x (Reverb 2.0 is current)
-    "WebWorks Help 4.0",
-    "WebWorks Help 3.0",
+    "WebWorks Reverb",        # Reverb 1.x
 }
-
-# Format versions older than this are End-Of-Life (installable via the optional
-# EOL installer, but users are encouraged to move forward). Bumps to 2023.1
-# when 2026.1 ships.
-EOL_BEFORE_VERSION = "2022.1"
 
 # Filename signals of a backup/experiment/duplicate copy.
 CRUFT_NAME_PATTERNS = [
@@ -831,8 +857,8 @@ def _strip_cruft_affixes(stem: str) -> set[str]:
 def looks_like_variant(name: str, sibling_names: list[str]) -> Optional[str]:
     """If `name` is a decorated variant of a sibling override, return that
     sibling. Uses affix-stripping (precise) then prefix+separator (catches
-    dated variants like splash_Cohu2019.gif of splash.gif). Avoids loose
-    substring matches that would treat CohuStandardColorLogo as 'logo'."""
+    dated variants like splash_Acme2019.gif of splash.gif). Avoids loose
+    substring matches that would treat AcmeStandardColorLogo as 'logo'."""
     s = _stem(name)
     sib_stems = {sib: _stem(sib) for sib in sibling_names if sib != name and _stem(sib)}
     # 1) affix-stripped equality with an existing sibling
@@ -888,8 +914,8 @@ def detect_removals(overrides: list[Override], project: ProjectInfo) -> list[Rem
                 reason="no target with this name exists in the project -> orphaned override",
                 confidence="high", file_count=len(items)))
             continue
-        # Orphaned format-level dir (format used by no target; 'Shared' is special).
-        if level == "format" and scope != "Shared" and scope not in project.format_names:
+        # Orphaned format-level dir (format used by no target; resolver levels excepted).
+        if level == "format" and scope not in NON_FORMAT_SCOPES and scope not in project.format_names:
             orphan_scopes.add((level, scope))
             findings.append(RemovalFinding(
                 kind="scope", target=f"Formats/{scope}", category="orphan-format",
@@ -1137,13 +1163,14 @@ def cmd_audit(args) -> int:
     ]
 
     # --- Static checks (C) ---
-    format_name = next((o.format_name for o in overrides if o.format_name), "")
+    format_names = sorted({o.format_name for o in overrides
+                           if o.format_name and o.format_name not in NON_FORMAT_SCOPES})
     scss_overrides = [o for o in overrides if o.rel_path.endswith(".scss")]
     scss_analyses = [analyze_scss(o, o.baseline_path, ann_patterns) for o in scss_overrides]
     project_prefix, prefix_hist = detect_project_prefix(
         scss_analyses, [p.rstrip("_") for p in (args.theme_prefix or [])] or None)
     wiring = check_partial_wiring(overrides)
-    dangling = check_dangling_references(overrides, baseline_root, format_name, ann_patterns)
+    dangling = check_dangling_references(overrides, baseline_root, format_names, ann_patterns)
 
     # Pair each SCSS analysis with its override for prefix-coverage reporting.
     scss_by_path = {o.rel_path: a for o, a in zip(scss_overrides, scss_analyses)}
