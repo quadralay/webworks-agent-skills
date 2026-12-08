@@ -29,6 +29,7 @@
 - Opening a standalone `.wxsp` (double-click, command line, File > Open) starts New Project from Stationery with it pre-selected, in both products. Earlier versions raise an unhandled error
 - Style Designer supports multi-select (Ctrl/Shift-click) for bulk style edits; values disagreeing across the selection display blank, and `[Prototype]` is excluded from a multiple selection
 - PDF - XSL-FO compiles with Apache FOP 2.11 (2022.1–2025.1 use FOP 2.8), and a FOP failure or missing output PDF is now a build error — earlier versions report success while the PDF is silently absent, with the full stderr transcript (including routine INFO lines) logged as Warnings; see the pdf-xslfo skill's `references/fop-engine.md`
+- Markdown adapter: YAML front matter becomes markers; simple-form marker names with spaces or a leading underscore, empty marker values, and `=` or `;` inside quoted values; list and blockquote markers land on the first paragraph; the Markdown++ output format writes inline markers back inline (see the markdown-integration skill's `references/integration-patterns.md`)
 - See the automap skill's `references/composition-jobs.md` before recommending any of the AutoMap and deploy items, and this skill's `project-parsing-guide.md` ("Origin and Synchronization") for the Designer/Express items — never suggest them to users on 2025.1 or earlier
 
 ### ePublisher 2024.1

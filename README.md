@@ -66,7 +66,7 @@ Claude: Guides you through SCSS variable overrides with proper cascade mappings
 | Skill | Platform | Requirements |
 |-------|----------|--------------|
 | epublisher | Windows | ePublisher 2024.1+ |
-| markdown-integration | Windows | ePublisher 2024.1+ (paired with `quadralay/markdown-plus-plus` for format syntax) |
+| markdown-integration | Windows; `audit-bindings.py` runs anywhere with Python 3.10+ | ePublisher 2024.1+ (paired with `quadralay/markdown-plus-plus` for format syntax) |
 | automap | Windows | ePublisher + AutoMap |
 | reverb2 | Windows | ePublisher + browser |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
