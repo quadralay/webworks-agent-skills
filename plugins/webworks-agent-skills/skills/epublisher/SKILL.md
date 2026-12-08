@@ -27,7 +27,7 @@ A question about something the project lacks ("show me the PDF target") is a que
 | `references/publish-pipeline-guide.md` | `format.wwfmt` structure, pipeline order, intermediate file naming, `files.info` |
 | `references/wif-guide.md` | Data directory location and layout, WIF structure |
 | `references/product-foundations.md` | Installation layout, shipped formats, XSLT/DITA constraints, output locale strings, log location, terminology registers |
-| `references/version-compatibility.md` | Features that need 2026.1. Check before recommending any of them |
+| `references/version-compatibility.md` | Finding the version in use, reading the version markers, and the index of versions and builds |
 
 Related skills: **automap** (builds, job files, deploy), **reverb2** (Reverb 2.0 output, SCSS, testing), **pdf-xslfo** (PDF - XSL-FO), **markdown-integration** (Markdown++ sources in a project: per-target variables and conditions, style mapping to Stationery, adapter behavior), **customization-audit** (reviewing overrides on upgrade).
 
