@@ -51,7 +51,7 @@ All in `scripts/`. Python scripts need Python 3.10+. On Windows run them as `py 
 | `setup-dependencies.sh` | Install `puppeteer-core` (Node 18+) | 0 ok, 1 Node/npm missing or install failed |
 | `detect-entry-point.sh <project.wep> [target]` | JSON: `target_name`, `output_dir`, `entry_point`, `entry_url`, `format_settings` (first Reverb 2.0 target unless named) | 0 found, 1 not found |
 | `parse-url-maps.py <url_maps.xml> [json\|table] [--check]` | CSH topics; `--check` adds missing files and per-context duplicates | 0 ok, 1 check failed, 2 unreadable |
-| `generate-report.py <project> <project-info> <csh> <test-results>` | Text report from the three JSON outputs above (each a JSON string or file path) | |
+| `generate-report.py <project> <project-info> <csh> <test-results>` | Text report from the three JSON outputs above (each a JSON string or file path) | 0 printed, 1 an input is not JSON, 2 bad arguments |
 | `resolve-landmarks.py {resolve,rewrite,dump,reverse} …` | Landmark ID ↔ file path | 0 ok, 1 not found, 2 source/IO error |
 | `extract-scss-variables.py <project-dir> [category] [--target T] [--version-root DIR]` | Effective `_colors.scss` / `_sizes.scss` values | 0 ok, 1 not found |
 
@@ -61,7 +61,3 @@ All in `scripts/`. Python scripts need Python 3.10+. On Windows run them as `py 
 - **Some chrome has no markup in any template (2026.1+).** The splash Groups Grid and the Assistant's avatar and load states are built by JavaScript into empty containers. Reading the `.asp` or grepping the output for card markup proves nothing; see `references/runtime-rendered-ui.md`.
 - **Composed sites legitimately mix GroupIDs and generation hashes across parcels, and shells have an empty `#parcels` tree.** Read `references/federation-architecture.md` before reporting either as breakage.
 - **A selected packaged skin outranks project Formats-level files.** A file inside the skin (*Skin* setting, `connect-plugin-skin`) beats `Formats/WebWorks Reverb 2.0/Pages/…`; only `Targets/<Target>/` beats the skin.
-</content>
-</invoke>
-<invoke name="Bash">
-<parameter name="command">cd $PAPERCLIP_TASK_SCRATCH_DIR/wt/plugins/webworks-agent-skills/skills/reverb2; grep -n "exit 1\|exit 0\|return 1" scripts/detect-entry-point.sh | head; grep -n "WebWorks Reverb 2.0\|validate_reverb" scripts/detect-entry-point.sh | head -5; grep -n "not-found\|NotFound" "/home/paperclip/svn/epublisher-dev/files/webworks/Formats/WebWorks Reverb 2.0/Pages/scripts/connect.js" | sed -n 1,5p; sed -n 2155,2168p "/home/paperclip/svn/epublisher-dev/files/webworks/Formats/WebWorks Reverb 2.0/Pages/scripts/connect.js"
