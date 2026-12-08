@@ -27,7 +27,7 @@ How ePublisher finds a format file (template, stylesheet, transform, image) when
 | `.wrp` | Express; Designer's **New Project from Stationery** and **Save as Express Project** (2026.1+) | Express; Designer (2026.1+) |
 | `.wxsp` | **Save as Stationery** | Not opened as a project. 2026.1+: opening one starts New Project from Stationery with it pre-selected |
 
-`.wep` and `.wrp` share one file format; the difference is whether the project has an `<Origin>` (see `project-parsing-guide.md`). A `.wrp` opened in Designer (2026.1+) keeps the Express window: Document Manager, the synchronization prompt, no Style Designer, no Preview. Style Designer, Preview, Save as Stationery and Save as Express Project are Designer-only for `.wep` projects. Before 2026.1, `.wrp` opens only in Express and Designer has no New Project from Stationery.
+`.wep` and `.wrp` share one file format; the difference is whether the project has an `<Origin>` (see `project-parsing-guide.md`). A `.wrp` opened in Designer (2026.1+) keeps the Express window: Document Manager, the synchronization prompt, no Style Designer, no Preview. Style Designer, Preview, Save as Stationery and Save as Express Project are Designer-only for `.wep` projects. A `.wrp` opens only in Express, and Designer has no New Project from Stationery (through 2025.1).
 
 ## Resolution Order
 

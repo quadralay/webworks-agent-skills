@@ -49,7 +49,7 @@ Base rules: `skin.scss` § *Splash - Groups Grid*; responsive rules: `webworks.s
 
 Anything else goes in `custom.scss` (`scss-architecture.md`).
 
-**Upgrades.** No template references `Pages/images/splash.png` any more, though the file still ships, so a project override of it is silently inert; override `Splash.asp` or restyle the grid instead. A pre-2026.1 `Splash.asp` override has no `#splash_groups`, so the grid never renders; `lint-output.py` reports it as `splash-groups-container`.
+**Upgrades.** No template references `Pages/images/splash.png` any more, though the file still ships, so a project override of it is silently inert; override `Splash.asp` or restyle the grid instead. A `Splash.asp` override copied from an older format (through 2025.1) has no `#splash_groups`, so the grid never renders; `lint-output.py` reports it as `splash-groups-container`.
 
 ## Assistant avatar (EPUB2911)
 
@@ -88,6 +88,6 @@ The Assistant tab exists only when the target has Assistant generation on and an
 
 **Preview only.** On a `file:` page or a loopback host (`localhost`, `*.localhost`, `127.x.x.x`, `[::1]`, `0.0.0.0`; `Assistant_IsLocalPreview`), when the Platform fetch fails, the tab shows a placeholder marked "Preview only" that answers locally and sends nothing. The Platform serves an Assistant only to its Origin Domains, so this is expected in local browser tests; test the real Assistant from an Origin Domain.
 
-**Storage notice (EPUB3084, 2026.1 build 4787+).** When conversations can't be saved, "Conversations are not being saved in this browser." appears under the message box (`Assistant_RenderStorageNotice`; class `ww_skin_assistant_storage_notice`, styled in `connect.scss`). Before showing it, the runtime deletes and recreates (version 1) a conversation database that lacks its `threads` store, and waits at most 5 seconds for storage. The search cache (`idb-cache.js`) recovers the same way and disables itself for the session if opening takes over 5 seconds. Older output gets the repair only when regenerated.
+**Storage notice (EPUB3084, 2026.1.4787+).** When conversations can't be saved, "Conversations are not being saved in this browser." appears under the message box (`Assistant_RenderStorageNotice`; class `ww_skin_assistant_storage_notice`, styled in `connect.scss`). Before showing it, the runtime deletes and recreates (version 1) a conversation database that lacks its `threads` store, and waits at most 5 seconds for storage. The search cache (`idb-cache.js`) recovers the same way and disables itself for the session if opening takes over 5 seconds. Older output gets the repair only when regenerated.
 
 **Links in answers** are routed by `connect.js` (`Connect.InitAssistantLinkInterception`): hash links and links into the help navigate in place; other links open in a new tab with `noopener`; a link with its own `target` is left alone.

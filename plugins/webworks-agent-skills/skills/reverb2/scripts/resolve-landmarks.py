@@ -43,8 +43,8 @@ Other flags:
 
 Landmark ID formats (treated as opaque strings):
     - 16-character hex hash (default; all Reverb 2.0 releases)
-    - 8-character hex hash (new in 2026.1, opt-in)
-    - Pass-through source ID (new in 2026.1, opt-in)
+    - 8-character hex hash (2026.1+, opt-in)
+    - Pass-through source ID (2026.1+, opt-in)
 
 The resolver does not regex, length-check, or hex-validate IDs; it does a
 straight string-equality lookup against the third element of each e[i] tuple in

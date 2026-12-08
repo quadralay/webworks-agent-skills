@@ -8,7 +8,7 @@ Facts behind each step: `references/scss-architecture.md`. Splash page or Assist
 |---------|-------|
 | Brand colors, sizes, fonts, icons, borders | 1: copy the partial, edit values |
 | Structural CSS, 2026.1+ | 2: `custom.scss` |
-| Structural CSS, pre-2026.1 (no `Pages/sass/custom.scss` installed) | 2a `_custom-skin.scss` (chrome) / 2b `_custom-webworks.scss` (content) |
+| Structural CSS, through 2025.1 (no `Pages/sass/custom.scss` installed) | 2a `_custom-skin.scss` (chrome) / 2b `_custom-webworks.scss` (content) |
 | Move off a packaged skin | `scss-architecture.md` § Packaged skins |
 | Show current values | Step 3 only |
 

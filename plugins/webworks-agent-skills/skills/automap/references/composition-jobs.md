@@ -1,6 +1,8 @@
 # Composition Jobs (.wacj), Deploy Scope, and Destinations
 
-Everything here needs ePublisher 2026.1. Workspaces (`automap-workspace.xml`, the workspace commands) and the forwarding of run-wide switches to member builds need 2026.1 build 4785 or later (epublisher `references/version-compatibility.md`).
+> **Applies to ePublisher 2026.1 and later.**
+
+Two parts arrived in a later build (2026.1.4785+): workspaces (`automap-workspace.xml`, the workspace commands) and the forwarding of run-wide switches to member builds.
 
 A composition job combines WebWorks Reverb 2.0 output that is already deployed into one site under a shared shell. Each parcel project deploys its content groups and the shell project deploys the site files, all to one shared destination. The `.wacj` then reads the deployed records, splices the combined TOC into the shell, refreshes `sitemap.xml`/`url_maps.xml`, and rotates the cache key, without rebuilding content. The on-disk result and how to verify it are in the reverb2 skill's `references/federation-architecture.md`. Only Reverb 2.0 declares the composition capability (`format.wwfmt`).
 
@@ -134,7 +136,7 @@ A destination name resolves in this order (first hit wins; an inline definition 
 - An unreadable `automap-workspace.xml` stops the run.
 - Log lines: `Destination '<name>' resolved from <source>.`, where source is the composition job's inline definitions, the `--deploysettings` file `'<path>'`, the workspace settings file `'<path>'`, or the workspace deploy settings file `'<path>'`. **No line means `deploy.prefs`.**
 - When an inline or `--deploysettings` definition differs from a same-named `deploy.prefs` entry, the run warns: `Inline destination definition '<n>' (from <source>) shadows a different definition of the same name in deploy.prefs; using the inline definition.` Shadowing a workspace entry is silent.
-- An undefined name on a `.wacj` is an error before any member build: `Destination '<name>' is not defined in deploy.prefs, the workspace settings, the --deploysettings overlay, or inline in the composition job.` On a target build, a deploy failure is an error and makes the exit status non-zero (2026.1; earlier versions warned and exited 0).
+- An undefined name on a `.wacj` is an error before any member build: `Destination '<name>' is not defined in deploy.prefs, the workspace settings, the --deploysettings overlay, or inline in the composition job.` On a target build, a deploy failure is an error and makes the exit status non-zero. A deploy failure warns and exits 0 (through 2025.1).
 
 ## Amazon S3 and CloudFront
 

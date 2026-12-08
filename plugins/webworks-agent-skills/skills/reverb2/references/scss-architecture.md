@@ -43,7 +43,7 @@ All `rel="StyleSheet"`, `media="all"` unless noted. Each page links `font-awesom
 | 2. `custom.scss` (2026.1+, EPUB2908) | Copy of `custom.scss` | Copy the stock file, add rules below its `@import` block | Every page type, last in the cascade |
 | 2a/2b. `_custom-skin.scss` / `_custom-webworks.scss` (convention, any version) | New partials | Copy `skin.scss` / `webworks.scss`, create the partial, append `@import "custom-skin";` / `@import "custom-webworks";` | Only pages that link that sheet |
 
-- Prefer layer 1, then `custom.scss` on 2026.1+. No `Pages/sass/custom.scss` in the installed format means a pre-2026.1 build: use 2a/2b.
+- Prefer layer 1, then `custom.scss` on 2026.1+. No `Pages/sass/custom.scss` in the installed format means an older format (through 2025.1): use 2a/2b.
 - The stock `custom.scss` is comments plus `@import` of `functions`, `colors`, `fonts`, `icons`, `sizes`, `borders`, and emits no CSS. A project copy replaces it entirely: keep the `@import` block, or every variable reference in your rules breaks.
 - `custom.css` loads after both `webworks.css` and `skin.css`, so a bare `a { }` there also restyles toolbar links. Scope chrome rules with `.ww_skin_*` classes.
 - The 2a/2b split exists because `webworks.css` loads before `skin.css`: content rules go in `_custom-webworks.scss`, chrome rules in `_custom-skin.scss`. The installed entry points have no import hook, so on each upgrade replace the copied `skin.scss` / `webworks.scss` with the new installed version and re-append the `@import` line.

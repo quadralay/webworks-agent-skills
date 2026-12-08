@@ -103,7 +103,7 @@ When a pipeline stage runs `foo.xsl`, the engine loads `foo.fti` from the same f
 
 `Inherit` values are skipped at every step. As a result, an explicit value on a named style beats the prototype. To force a value for a whole category, set it on `{WWDefaultRule}` **and** on every rule in that `<Rules>` block that already declares the same trait. Keep the prototype row so that styles not yet listed pick up the value too.
 
-Style Designer (2026.1+) supports multi-select (Ctrl/Shift-click) for one edit across several styles. A blank cell means the selected styles differ. `[Prototype]` is excluded from a multiple selection, so set it separately. Before 2026.1, each style is edited one at a time.
+Style Designer (2026.1+) supports multi-select (Ctrl/Shift-click) for one edit across several styles. A blank cell means the selected styles differ. `[Prototype]` is excluded from a multiple selection, so set it separately. Each style is edited one at a time (through 2025.1).
 
 ## Reading Traits in XSL
 
