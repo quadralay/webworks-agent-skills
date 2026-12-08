@@ -14,6 +14,7 @@ diff from a known-good build — exactly how the real breakages arise.
 | Aspect | Why it is in the fixture |
 |--------|--------------------------|
 | Two parcels (`Alpha`, `Bravo`) with full deploy units | `parcel-deploy-unit` happy path: `<Name>.html`, `<Name>_ix.html`, `<Name>_lx.js`, `<Name>_sx.js`, `<Name>/` |
+| The Index tab (`ww_skin_menu_nav_type_index`) in `index.html` | Generate Index is on, so `_ix.html` is required; removing the tab is how the suite models the default index-off build |
 | `#parcels` manifest with `<li id="group:<GID>">` + `<a id="<ctx>:<GID>" href>` | `manifest-parcel-groupid` anchor/`<li>` parsing |
 | Parcel body `id:<GID>` + `toc:`/`data:`/`page:` divs | parcel-side GroupID extraction |
 | Overloaded `breadcrumbs:<GID>` **and** `breadcrumbs:<pageId>` ids | regression guard: page-keyed `breadcrumbs:` ids must **not** be read as GroupIDs (the false positive that the `id`/`toc`/`data`/`page`-only rule fixes) |

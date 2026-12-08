@@ -731,6 +731,11 @@ def test_extract_generation_hash() -> None:
         resolver.extract_generation_hash('const GLOBAL_GENERATION_HASH = "xyz789";') == "xyz789",
     )
     check(
+        "extract_generation_hash: falls back to the connect.js?v= cache-buster",
+        resolver.extract_generation_hash(
+            '<script src="scripts/connect.js?v=4f2a9c"></script>') == "4f2a9c",
+    )
+    check(
         "extract_generation_hash: returns None when absent",
         resolver.extract_generation_hash(LANDING_NO_HASH.read_text(encoding='utf-8')) is None,
     )
@@ -1037,7 +1042,7 @@ def test_format_remote_rewrite_url_preencoded() -> None:
 def test_remote_chunk_texts_parcels_discovery(tmp_path: Path) -> None:
     """Issue #111: multi-parcel (merge-settings) mirror — chunks reachable only
     through the #parcels manifest, no _lx-manifest.json, no <script src> tags,
-    no GLOBAL_GENERATION_HASH literal."""
+    no GLOBAL_GENERATION_HASH literal; the hash comes from connect.js?v=."""
     base = 'https://mv.example/help/'
     chunk_bytes = SINGLE_CHUNK.read_bytes()
     responses = {
@@ -1076,10 +1081,12 @@ def test_remote_chunk_texts_parcels_discovery(tmp_path: Path) -> None:
         f"cached={cached_names}",
     )
 
+    manifest = resolver.read_cache_manifest(cache_dir)
     check(
-        "remote_chunk_texts: multi-parcel mirror still warns about the missing generation hash",
-        'GLOBAL_GENERATION_HASH' in cap.read(),
-        f"stderr={cap.read()[:200]!r}",
+        "remote_chunk_texts: multi-parcel mirror keys the cache on the connect.js?v= hash, no warning",
+        manifest is not None and manifest.get('generation_hash') == 'feedc0de1234'
+        and 'generation hash' not in cap.read(),
+        f"manifest={manifest}, stderr={cap.read()[:200]!r}",
     )
 
 
@@ -2079,6 +2086,28 @@ def test_cli_reverse_first_flag() -> None:
     )
 
 
+def test_cli_reverse_real_build_shape() -> None:
+    """Real-build chunk shape: encoded multi-parcel path; heading ID on both rows.
+
+    landmarks-core.xsl emits a page's first heading ID as the page-level row
+    (empty anchor) and again as its own `file#<id>` row. `reverse --first` must
+    still find the page-level binding, and the raw path must match the
+    percent-encoded form a multi-parcel build stores in `f`.
+    """
+    chunk = ('var landmarks={"f":["Guide_%20One/page.html"],"a":["","intro"],'
+             '"e":[[0,0,"intro"],[0,1,"intro"]]};Landmarks.Advance(landmarks);')
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'Guide_lx.js'
+        path.write_text(chunk, encoding='utf-8')
+        for query in ('Guide_ One/page.html', 'Guide_%20One/page.html'):
+            r = run_cli('reverse', query, '--first', '--from', str(path))
+            check(
+                f"CLI reverse --first: real-build shape matches {query!r}",
+                r.returncode == 0 and r.stdout.strip() == 'intro',
+                f"rc={r.returncode}, stdout={r.stdout!r}, stderr={r.stderr!r}",
+            )
+
+
 def test_cli_reverse_first_flag_no_page_level() -> None:
     """`--first` against a path with no empty-anchor row exits 1 with a clear message."""
     # In single-chunk, "Group/other.html" has only one binding: anchor "wwp_anchor".
@@ -2489,6 +2518,7 @@ def main() -> int:
     test_cli_reverse_multi_binding_default_order()
     test_cli_reverse_anchor_filter()
     test_cli_reverse_first_flag()
+    test_cli_reverse_real_build_shape()
     test_cli_reverse_first_flag_no_page_level()
     test_cli_reverse_json_default()
     test_cli_reverse_json_no_match()

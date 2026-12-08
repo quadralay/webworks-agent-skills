@@ -10,8 +10,8 @@ without executing the Reverb JavaScript runtime.
 v2 adds a remote mode that fetches _lx.js chunks over HTTP from a published
 help mirror and caches them locally — agents can paste any stable URL and
 resolve it with no local mirror download. The cache is keyed by
-GLOBAL_GENERATION_HASH (emitted by Reverb into the landing page) with a TTL
-fallback for mirrors that ship without the constant.
+the build's generation hash (the `?v=` value on the landing page's connect.js
+script tag) with a TTL fallback for pages that carry no hash.
 
 Usage:
     python resolve-landmarks.py resolve <id> [--from <path> | --remote-base-url <url> | --lookup-table <file>] [--json]
@@ -25,8 +25,8 @@ Sources (mutually exclusive):
                             `rewrite` auto-infers this from an HTTP/HTTPS URL when
                             neither --from, --remote-base-url, nor --lookup-table is set.
     --lookup-table <file>   Pre-built dump artifact (see Step 6 / "Dump Artifact Schema"
-                            in workflows/landmark-resolution.md). Valid on `resolve`
-                            and `rewrite` only; rejected by `dump`.
+                            in workflows/landmark-resolution.md). Valid on `resolve`,
+                            `rewrite`, and `reverse`; rejected by `dump`.
 
 Remote-mode flags:
     --no-cache              Skip cache freshness/hash checks; re-fetch every chunk.
@@ -162,6 +162,9 @@ _SCRIPT_LX_RE = re.compile(
 _GENERATION_HASH_RE = re.compile(
     r'(?:var|const|let)\s+GLOBAL_GENERATION_HASH\s*=\s*["\']([^"\']+)["\']'
 )
+# Reverb writes the constant into scripts/connect.js, not the entry page; the
+# entry page carries the same hash as the `?v=` cache-buster on connect.js.
+_CONNECT_SCRIPT_HASH_RE = re.compile(r'connect\.js\?v=([^"\'&\s>]+)')
 
 # Cache schema. Bumped only on incompatible manifest changes.
 _CACHE_MANIFEST = '_manifest.json'
@@ -327,21 +330,23 @@ def _merge_chunks(
 ) -> tuple[list[str], list[str], dict[str, tuple[int, int]], dict[int, list[tuple[int, str]]]]:
     """Shared merge logic: take pre-parsed (label, data) chunks and return the index.
 
-    Returns (global_files, global_anchors, id_to_pair, path_to_bindings). The
-    reverse map `path_to_bindings` is derived from `id_to_pair` so chunk-source
-    reverse lookups match lookup-table reverse lookups exactly — the dump
-    artifact persists `id_to_pair`, and `_invert_lookup_for_reverse` inverts
-    that same forward map. Every ID that forward-resolves to `path` appears in
-    `path_to_bindings[path]`, including IDs whose `(file, anchor)` pair was
-    later overwritten by a different ID in a subsequent chunk (an "orphaned"
-    forward-map entry that satisfies the issue #78 forward-then-reverse
-    round-trip acceptance criterion).
+    Returns (global_files, global_anchors, id_to_pair, path_to_bindings).
+    `id_to_pair` mirrors the runtime's `ids` map (last write per ID; what
+    GetPathById reads). `path_to_bindings[file]` holds every ID that
+    forward-resolves to that file (the issue #78 round-trip), plus the
+    runtime's `pairToId` bindings (last write per (file, anchor); what
+    GetIdByPath reads) whose ID also forward-resolves to that file. The second
+    part matters because a build emits a heading's ID twice, as the page-level
+    row (empty anchor) and then as a `file#<id>` row: the page-level binding
+    survives only in `pairToId`. A dump artifact persists only `id_to_pair`,
+    so lookup-table reverse lookups lack those page-level bindings.
     """
     global_files: list[str] = []
     global_anchors: list[str] = []
     file_index: dict[str, int] = {}
     anchor_index: dict[str, int] = {}
     id_to_pair: dict[str, tuple[int, int]] = {}
+    pair_to_id: dict[tuple[int, int], str] = {}
 
     def intern(value: str, global_list: list[str], index: dict[str, int]) -> int:
         if value not in index:
@@ -371,10 +376,19 @@ def _merge_chunks(
                 continue
             if local_ai < 0 or local_ai >= len(anchor_map):
                 continue
-            id_to_pair[landmark_id] = (file_map[local_fi], anchor_map[local_ai])
+            pair = (file_map[local_fi], anchor_map[local_ai])
+            id_to_pair[landmark_id] = pair
+            pair_to_id[pair] = landmark_id
 
+    bindings: set[tuple[int, int, str]] = {
+        (fi, ai, landmark_id) for landmark_id, (fi, ai) in id_to_pair.items()
+    }
+    bindings.update(
+        (fi, ai, landmark_id) for (fi, ai), landmark_id in pair_to_id.items()
+        if id_to_pair[landmark_id][0] == fi
+    )
     path_to_bindings: dict[int, list[tuple[int, str]]] = {}
-    for landmark_id, (fi, ai) in id_to_pair.items():
+    for fi, ai, landmark_id in bindings:
         path_to_bindings.setdefault(fi, []).append((ai, landmark_id))
     for fi in path_to_bindings:
         path_to_bindings[fi].sort(key=lambda pair: (global_anchors[pair[0]], pair[1]))
@@ -826,10 +840,12 @@ def extract_parcel_chunk_urls(html: str, base_url: str) -> list[str]:
 
 def extract_generation_hash(html: str) -> Optional[str]:
     """
-    Return the `GLOBAL_GENERATION_HASH` constant emitted into the landing page,
-    or None if no declaration is found.
+    Return the landing page's generation hash: a `GLOBAL_GENERATION_HASH`
+    declaration if the page carries one, else the `?v=` value on its
+    connect.js script tag (where Reverb 2.0 entry pages carry it). None if
+    neither is present.
     """
-    match = _GENERATION_HASH_RE.search(html)
+    match = _GENERATION_HASH_RE.search(html) or _CONNECT_SCRIPT_HASH_RE.search(html)
     return match.group(1) if match else None
 
 
@@ -932,7 +948,7 @@ def remote_chunk_texts(
     # 'refetch' (or 'poll' that fell through).
     if current_hash is None:
         warn_log(
-            f"GLOBAL_GENERATION_HASH not found in landing page at {base_url}; "
+            f"no generation hash (GLOBAL_GENERATION_HASH or connect.js?v=) in landing page at {base_url}; "
             "falling back to TTL-only caching."
         )
 
@@ -1205,21 +1221,24 @@ def cmd_reverse(args: argparse.Namespace) -> int:
     # True iff the path has at least one binding after the last-write-wins merge.
     all_matches: list[dict] = []
 
+    # Multi-parcel builds store chunk paths percent-encoded, single builds store
+    # them raw; compare both sides decoded once so either input form matches.
     if getattr(args, 'lookup_table', None):
         lookup = _load_lookup_or_die(args)
         inverted = _invert_lookup_for_reverse(lookup)
-        bindings = inverted.get(decoded_path, [])
-        for anchor, landmark_id in bindings:
+        bindings = [b for stored, rows in inverted.items()
+                    if urllib.parse.unquote(stored) == decoded_path for b in rows]
+        for anchor, landmark_id in sorted(bindings):
             all_matches.append({"id": landmark_id, "anchor": anchor})
     else:
         files, anchors, _, path_to_bindings, _ = _load_index(args)
-        try:
-            file_idx = files.index(decoded_path)
-        except ValueError:
-            file_idx = -1
-        if file_idx >= 0:
-            for anchor_idx, landmark_id in path_to_bindings.get(file_idx, []):
-                all_matches.append({"id": landmark_id, "anchor": anchors[anchor_idx]})
+        bindings = []
+        for file_idx, stored in enumerate(files):
+            if urllib.parse.unquote(stored) == decoded_path:
+                bindings.extend(path_to_bindings.get(file_idx, []))
+        bindings.sort(key=lambda pair: (anchors[pair[0]], pair[1]))
+        for anchor_idx, landmark_id in bindings:
+            all_matches.append({"id": landmark_id, "anchor": anchors[anchor_idx]})
 
     path_in_index = bool(all_matches)
 

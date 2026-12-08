@@ -3,15 +3,22 @@
 extract-scss-variables.py
 
 Extracts SCSS variable values from Reverb project files.
-Searches through the file resolver hierarchy to find effective values.
+Reads the first existing copy of the partial along the resolver levels:
+Targets/<target>, Formats/WebWorks Reverb 2.0, Formats/WebWorks Reverb 2.0.base,
+then the installation (--version-root). A selected packaged skin is not read.
 
 Usage:
-    python extract-scss-variables.py <project-dir> [category]
+    python extract-scss-variables.py <project-dir> [category] [--target <name>] [--version-root <dir>]
 
 Arguments:
-    project-dir - Path to ePublisher project directory
-    category    - Optional: neo, colors, sizes, layout, toolbar, header, footer,
-                  menu, page, search, link, all (default: neo)
+    project-dir    - Path to ePublisher project directory
+    category       - Optional: neo, colors, sizes, layout, toolbar, header, footer,
+                     menu, page, search, link, all (default: neo). `sizes` reads
+                     _sizes.scss; every other category reads _colors.scss.
+    --target       - Target name, to include Targets/<name>/ overrides
+    --version-root - ePublisher installation root, used when the project has
+                     no copy (find it with the epublisher skill's
+                     resolve-version-root.py)
 
 Output:
     JSON object with variable names and values
@@ -59,55 +66,26 @@ def success_log(message: str) -> None:
     print(f"{GREEN}[SUCCESS]{NC} {message}", file=sys.stderr)
 
 
-def find_scss_file(project_dir: Path, filename: str, target_name: Optional[str] = None) -> Optional[Path]:
-    """
-    Find SCSS file in project directory using file resolver hierarchy.
-
-    Search order (most specific first):
-    1. Target-specific (if target specified)
-    2. Format-level customization
-    3. Stationery format-level
-    4. Packaged defaults (.base)
-    5. Stationery .base level
-    """
+def find_scss_file(
+    project_dir: Path,
+    filename: str,
+    target_name: Optional[str] = None,
+    version_root: Optional[Path] = None,
+) -> Optional[Path]:
+    """Return the first existing copy of `filename` along the resolver levels."""
     debug_log(f"Looking for {filename} in project: {project_dir}")
-
-    # Search locations in priority order
+    relative = Path('Pages') / 'sass' / filename
     search_paths = []
-
-    # 1. Target-specific (if target specified)
     if target_name:
-        search_paths.append(
-            project_dir / 'Targets' / target_name / 'Pages' / 'sass' / filename
-        )
+        search_paths.append(project_dir / 'Targets' / target_name / relative)
+    search_paths.append(project_dir / 'Formats' / 'WebWorks Reverb 2.0' / relative)
+    search_paths.append(project_dir / 'Formats' / 'WebWorks Reverb 2.0.base' / relative)
+    if version_root:
+        search_paths.append(version_root / 'Formats' / 'WebWorks Reverb 2.0' / relative)
 
-    # 2. Format-level customization
-    search_paths.append(
-        project_dir / 'Formats' / 'WebWorks Reverb 2.0' / 'Pages' / 'sass' / filename
-    )
-
-    # 3. Stationery format-level
-    for stationery_dir in project_dir.glob('*stationery'):
-        if stationery_dir.is_dir():
-            search_paths.append(
-                stationery_dir / 'Formats' / 'WebWorks Reverb 2.0' / 'Pages' / 'sass' / filename
-            )
-
-    # 4. Packaged defaults (.base)
-    search_paths.append(
-        project_dir / 'Formats' / 'WebWorks Reverb 2.0.base' / 'Pages' / 'sass' / filename
-    )
-
-    # 5. Stationery .base level
-    for stationery_dir in project_dir.glob('*stationery'):
-        if stationery_dir.is_dir():
-            search_paths.append(
-                stationery_dir / 'Formats' / 'WebWorks Reverb 2.0.base' / 'Pages' / 'sass' / filename
-            )
-
-    # Check each path
     for path in search_paths:
-        if path.exists():
+        debug_log(f"Checking: {path}")
+        if path.is_file():
             debug_log(f"Found at: {path}")
             return path
 
@@ -226,6 +204,9 @@ Examples:
                         choices=['neo', 'layout', 'colors', 'sizes', 'toolbar',
                                  'header', 'footer', 'menu', 'page', 'search', 'link', 'all'],
                         help='Variable category to extract (default: neo)')
+    parser.add_argument('--target', help='Target name, to include Targets/<name>/ overrides')
+    parser.add_argument('--version-root', type=Path,
+                        help='ePublisher installation root, used when the project has no copy')
 
     args = parser.parse_args()
 
@@ -242,10 +223,11 @@ Examples:
     else:
         filename = '_colors.scss'
 
-    scss_file = find_scss_file(project_dir, filename)
+    scss_file = find_scss_file(project_dir, filename, args.target, args.version_root)
 
     if scss_file is None:
-        error_log(f"{filename} not found in project")
+        error_log(f"{filename} not found in the project"
+                  + ("" if args.version_root else "; pass --version-root to read the installed copy"))
         return 1
 
     success_log(f"Reading from: {scss_file}")
