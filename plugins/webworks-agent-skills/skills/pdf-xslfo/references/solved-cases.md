@@ -1,141 +1,76 @@
 # Solved Cases
 
-Real problems solved on PDF - XSL-FO projects, harvested from support and
-community work. Each entry gives the problem, the root cause in the format,
-the working solution, and its caveats — apply the pattern, not just the
-specific fix. Distilled lessons at the end.
+Fixes from real PDF - XSL-FO projects, with the caveats that decide whether
+they work.
 
-## Case 1: Raster image scaling and print quality (EPUB2923)
+## Raster Image Scaling and Quality (EPUB2923)
 
-**Problem:** A user scales a logo down (say to 20%) and the PDF result is
-visibly blurry in print and on zoom.
+**Symptom:** a raster image scaled down (for example a logo at 20%) is
+blurry in print and at zoom.
 
-**Root cause:** Two different mechanisms exist, and before 2026.1 only the
-lossy one worked for raster images. The `Frame-Markup-External-Graphic`
-template in `Transforms/content.xsl` strips all dimension properties for
-raster images and always emits the DPI-normalized viewport — so the Graphic
-style dimension properties in Style Designer silently did nothing, and the
-only working knob was the **Scale %** option, which *resamples the bitmap at
-generation time*: a 600x400 image scaled to 20% ships as a 120x80 bitmap
-(96 DPI effective on the page).
+**Cause:** the Graphic style **Scale %** option (`scale`) resamples the
+bitmap at generation time: a 600x400 image at 20% ships as 120x80. On 2025.1
+and earlier, the `Frame-Markup-External-Graphic` template in `content.xsl`
+discards Width, Height, Content Width, and Content Height for raster images,
+so Scale % is the only sizing option that works.
 
-**Solution (2026.1+, EPUB2923):** use Graphic style **dimension properties**
-instead of Scale % — the FO engine scales at render time and the
-full-resolution original stays embedded (~5x the linear resolution of the
-Scale % result at the same layout size):
+**Fix (2026.1+):** size with Graphic style dimension properties instead of
+Scale %. FOP scales the embedded full-resolution original at render time.
 
-- **Content Width / Content Height** (Advanced group): a percentage is
-  relative to the image's **own intrinsic size** — per XSL-FO semantics,
-  `20%` renders the full-resolution original at 20% of its natural
-  dimensions.
-- **Width / Height** (Layout group): an absolute box (e.g. `1.25in`); the
-  image scales into it, aspect preserved (`scaling="uniform"`).
+- **Content Width / Content Height** as a percentage is relative to the
+  image's natural size: `20%` renders it at 20% of its natural dimensions.
+- **Width / Height** as a length (for example `1.25in`) scales the image
+  proportionally into that box.
 
 **Caveats:**
 
-- Use **one mechanism per style**, not both — Scale % resamples first and
-  defeats the quality benefit.
-- Explicit dimensions are honored verbatim: an oversized Width can overflow
-  the page; sizes larger than natural upscale.
-- Vector (SVG) images have their own sizing path and are unaffected.
-- Companion quality tip: set the Graphic style **Format** option to `png`
-  (and **Output file extension** to `.png`) so regenerated screenshots/line
-  art avoid JPEG artifacts.
-- **Per-image scaling from Markdown++:** assign a dedicated graphic style
-  inline — `<!--style:SmallLogo-->` before the image — and set the property
-  on that style (markdown-integration skill for the wiring).
-- **2025.1 and earlier:** dimension properties on raster images are ignored;
-  the paths are the Scale % option or a support-delivered project-level
-  override of `content.xsl` annotated with EPUB2923.
+- Use one mechanism per style. Scale % resamples first and cancels the
+  quality gain.
+- Explicit dimensions are honored as given: an oversized Width can overflow
+  the page, and sizes above natural upscale.
+- SVG images have their own sizing path and are unaffected.
+- Graphic styles default to JPEG (`format` = `jpeg`, `file-extension` =
+  `.jpg`). For screenshots and line art, set **Format** to `png` and
+  **Output file extension** to `.png` to avoid JPEG artifacts.
+- Per-image sizing from Markdown++: put `<!--style:SmallLogo-->` before the
+  image and set the property on that graphic style (markdown-integration
+  skill).
+- 2025.1 and earlier: Scale %, or a project-level `content.xsl` override
+  annotated with EPUB2923.
 
-**References:** Trac EPUB2923 (r36058, ships 2026.1); how-to spec in
-[quadralay/epublisher-docs#85](https://github.com/quadralay/epublisher-docs/issues/85);
-three-way sample project and regression gate in quadralay/epublisher-tests
-PR #39 (`images/pdf-graphic-dimension-properties`).
+## Repeating Table Captions Across Page Breaks
 
-## Case 2: Repeating table captions across page breaks
+**Symptom:** a table's heading row repeats on each continuation page; its
+caption appears only on the first.
 
-**Problem:** When a table spans multiple pages, the heading row repeats on
-each continuation page but the caption appears only on the first page. The
-customer wanted the caption to repeat like the heading row does.
+**Cause:** FOP repeats only `fo:table-header` content. The stock
+`content.xsl` emits the caption as a block before `fo:table`. FOP does not
+implement `fo:table-and-caption` (it reports an unimplemented feature), so
+that is not a route.
 
-**Root cause:** Apache FOP repeats only the contents of `fo:table-header`
-at the top of each page a table breaks onto. The stock format emits the
-caption as a standalone block *before* the `fo:table`, so it cannot repeat.
-`fo:table-and-caption` / `fo:table-caption` are **not** the answer — Apache
-FOP does not implement them.
+**Fix (project-level `content.xsl` override):**
 
-**Solution (project-level override of `content.xsl`):**
-
-1. Remove the standalone caption block emitted before the table.
+1. Remove the caption block emitted before the table.
 2. Emit the header section whenever the table has a caption, even with no
-   column-heading rows (a caption-only table still repeats its caption).
-3. In `Content-TableSection`, emit the caption as the **first,
-   all-column-spanning row of `fo:table-header`**. Style the cell white,
-   zero-padding, `border-style="hidden"` so it reads as a caption, not a
-   header cell; render the caption text with the same templates the
-   standalone caption used so its paragraph style is preserved.
+   heading rows.
+3. In `Content-TableSection`, emit the caption as the first
+   all-column-spanning row of `fo:table-header`: cell background white,
+   zero padding, `border-style="hidden"`. Render the caption text with the
+   templates the standalone caption used, so its paragraph style carries
+   over.
 
 **Caveats:**
 
-- `hidden`, not `none`: in the collapsing-border model `none` has the lowest
-  priority and loses to the header section's solid border, which bleeds a
-  border onto the caption row.
-- **Guard against empty captions** — see Case 3: an empty caption paragraph
-  (e.g. all text hidden by conditions) must not emit an empty
-  `fo:table-cell`. Render the caption content into a buffer first and emit
-  the caption row only when the rendered content is non-empty.
-- The repeating caption necessarily sits *inside* the table's outer border.
-- Applies to every captioned table, not just long ones (short tables look
-  unchanged).
-- Whole-file override of `content.xsl`: on upgrade, re-base the edits onto
-  the new installed file or the copy shadows newer upstream fixes.
-- Verified with FOP 2.8 (2025.1); the `fo:table-header` repeat behavior is
-  identical on FOP 2.11.
-
-## Case 3: Build succeeds but a PDF is missing (EPUB2926)
-
-**Problem:** Generation completes, AutoMap exits 0, the build/job status
-reports success — but one book's PDF is simply absent from the output.
-
-**Root cause:** Before the EPUB2926 fix, an Apache FOP rendering failure was
-not surfaced: the compile stage logged FOP's `[ERROR]` output into
-`Logs/<target>/generate.log` and moved on. Any fatal FO validation error
-kills that entire result's PDF while everything else builds normally. The
-triggering instance came from Case 2's Revision 1: an empty caption produced
-an empty `fo:table-cell`, and FOP aborted with
-`org.apache.fop.fo.ValidationException: "fo:table-cell" is missing child
-elements. Required content model: marker* (%block;)+`.
-
-**Diagnosis (all versions):** when an expected PDF is missing, search
-`Logs/<target>/generate.log` for `[ERROR]`, `SEVERE`, or `Exception` —
-the first such line names the real failure; later ones are usually cascade.
-Then reproduce against the stitched `.fo` intermediate (see
-`fop-engine.md` § Manual Re-run).
-
-**Fixed (2026.1, EPUB2926):** the compile stage captures the FOP exit code
-and raises a build **error** when FOP fails or the output PDF is missing,
-and partitions the FOP transcript so warning/error lines surface as build
-Warnings instead of being buried.
-
-**Caveats:** on 2025.1 and earlier, treat "build green" as *not* proof the
-PDFs exist — verify the expected outputs are present, especially in CI
-(automap skill) where nobody eyeballs the output directory.
-
-## Distilled Lessons
-
-- **FOP implements a subset of XSL-FO.** Standard-FO solutions can be dead
-  ends (`fo:table-and-caption`). Check FOP's compliance page for the bundled
-  FOP version before designing a fix around an FO feature.
-- **The FO the format emits is the contract.** Fatal FOP validation errors
-  (empty `fo:table-cell`, invalid property values) usually trace back to a
-  format override emitting structurally incomplete FO for an edge case the
-  stock format never hits. When overriding `content.xsl`, buffer generated
-  content and emit enclosing structure only when the content is non-empty.
-- **Whole-file overrides shadow upstream fixes.** `content.xsl` is ~5,200
-  lines; a project override is a full copy with a few edits. Mark each edit
-  with its ticket/case annotation, keep the delta minimal, and re-base on
-  every ePublisher upgrade (customization-audit skill automates the drift
-  detection).
-- **Verify against the bundled FOP version** of the project's base format
-  (version list in `fop-engine.md`), and state that in the delivery notes.
+- Use `hidden`, not `none`. In the collapsing border model `none` has the
+  lowest priority and loses to the header's solid border.
+- Guard against empty captions. A caption whose text is all conditioned out
+  produces an empty `fo:table-cell`, FOP aborts with
+  `"fo:table-cell" is missing child elements`, and that result's PDF is
+  not written (silently on 2025.1 and earlier). Render the caption into a
+  variable first and emit the row only when the rendered content is
+  non-empty. The same buffer-then-emit guard applies to any override that
+  wraps generated content in FO structure.
+- The repeated caption sits inside the table's outer border.
+- Applies to every captioned table; short tables look unchanged.
+- Verified on FOP 2.8 (2025.1). FOP 2.11 repeats `fo:table-header` the same
+  way.
