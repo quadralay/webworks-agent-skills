@@ -119,7 +119,7 @@ Related skills: **epublisher** (project files, target names, version gates in `r
 | Symptom | Check |
 |---------|-------|
 | Exit 3, `AutoMap installation not found` | `Find-AutomapInstallation.ps1 -Verbose`; registry `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<version>` (or `WOW6432Node`). Or pass `-ExePath`. |
-| `error:  unknown option specified (...)` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` needs 2025.1, so use `-NoDefaults`). The run may have built nothing. |
+| `error:  unknown option specified (...)` or `error:  unknown option '<c>' specified.` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` needs 2025.1, so use `-NoDefaults`). The run may have built nothing. |
 | `The target "<name>" was not found.` | List names with `parse-stationery.py`, or epublisher `scripts/parse-targets.py`. Comma lists aren't trimmed. |
 | `Target "<name>" is not defined by the job's stationery ...` | Resave the Stationery with that target, or rename or remove the job target |
 | No output next to the `.waj` | It's in the staging folder (see Results) |

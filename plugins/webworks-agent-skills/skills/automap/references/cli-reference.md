@@ -35,7 +35,7 @@ Exactly one file argument. With none, or more than one, the CLI prints `No job o
 - A bare `--` makes every later argument a file argument.
 - `--help` or `-?` prints the option list; `--usage` prints a short form. There is no `-h`.
 - `--version` or `-v` (anywhere on the line, any case) prints `Major.Minor.Build`, for example `2025.1.4652`, and exits 0 (2025.1+).
-- **An unknown option prints `error:  unknown option specified (<opt>)` with usage, stops parsing, and leaves the exit code 0.** Arguments after it are ignored. If the file came after it, the run ends with `No job or project file specified` and still exits 0.
+- **An unknown option stops parsing and leaves the exit code 0.** A long option prints `error:  unknown option specified (<opt>)` with usage; a short one (including any letter in a bundle such as `-cx`) prints `error:  unknown option '<c>' specified.` without usage. Arguments after it are ignored. If the file came after it, the run ends with `No job or project file specified` and still exits 0.
 - An option missing its value prints `error:  option --<name> requires parameter '<p>'.  Exiting.` and exits -1. An empty `--target=` behaves the same way.
 
 ## Native Options

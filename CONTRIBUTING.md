@@ -29,34 +29,32 @@ plugins/
             └── UPSTREAM.md        # Source URL, last sync SHA, port process
 ```
 
-## Pre-Release Feature Annotations
+## Version Markers and Pre-Release Annotations
 
-Skills track ePublisher **trunk**, not the shipped release: content for features
-that have landed in source but not yet shipped is written immediately, annotated
-with the target release, and the annotations are stripped at GA. This keeps the
-skills authoritative for early-access/dev builds while protecting users of the
-shipped release from being told about functionality they don't have.
+Skills track ePublisher **trunk** and serve users of every supported release
+(2024.1+), so content that needs a given release says so. Two kinds of marker:
 
-**Annotating (pre-GA):**
+- **Version marker** — permanent. Gates content on the installed release so an
+  agent doesn't offer a feature the user's install lacks.
+  - A wholly new reference opens with a blockquote banner:
+    `> **Applies to ePublisher <version> and later.**`
+  - A section or sentence inside an existing file carries `(<version>+)` or
+    `(new in <version>)`, e.g. `(2026.1+)`. A feature that arrived in a later
+    build of a release names the build: `(2026.1 build 4785+)`.
+  - The feature is listed under its `### ePublisher <version>` heading in the
+    epublisher skill's `references/version-compatibility.md`.
+- **Pre-release annotation** — temporary. Content for a feature that has landed
+  in trunk but not shipped also carries `pre-release` beside its version marker:
+  `(2027.1+, pre-release)`, or `(pre-release)` after the banner. It protects
+  users of the shipped release from functionality they don't have yet.
 
-- A wholly new reference for an unshipped feature opens with a blockquote banner:
-  `> **Applies to ePublisher <version> and later** (new in <version>).`
-- A new section or sentence inside an existing file carries the inline marker
-  `(new in <version>)` or `(<version>+)` — e.g. `(new in 2026.1)`, `(2026.1+)`.
-- List the feature under a `### ePublisher <version>` heading in the epublisher
-  skill's `references/version-compatibility.md` so agents can gate on the
-  user's installed version.
+**At GA:**
 
-**Stripping (at GA):**
-
-1. `grep -rn "new in <version>\|<version>+\|Applies to ePublisher <version>" plugins/`
-2. Remove banners and inline markers; keep the content. Version-compatibility
-   entries stay (they become the historical record).
-3. Bump the plugin version; note the stripped release in the PR.
-
-The cycle then resets for the next release's features. Precedents:
-`useAsStationery` (annotated pre-2026.1-GA) and the 2026.1 federated parcel
-composition set.
+1. `grep -rn "pre-release" plugins/` (ignore the prose about the `<DeployTarget>`
+   / `deployTarget` "pre-release spelling", which describes a legacy element).
+2. Remove the `pre-release` annotations; keep the content and its version
+   markers. Version-compatibility entries stay.
+3. Bump the plugin version; note the release in the PR.
 
 ## SKILL.md Authoring
 
