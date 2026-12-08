@@ -1,94 +1,40 @@
 # Workflow: CSH Link Analysis
 
-*From SKILL.md intake item 2.*
-
-<required_reading>
-**No additional references needed** - all information is in this file and the SKILL.md csh_analysis section.
-</required_reading>
-
-<process>
-## Step 1: Locate url_maps.xml
-
-Find the CSH mapping file in the Reverb output:
+`url_maps.xml` sits at the output root (`output_dir` from `detect-entry-point.sh`). It is written by `Formats/Shared/reverb/url_maps.xsl` when the target setting *Generate URL Entry Map file* (`connect-url-maps`, default true) is on; *URL Entry Map filename* (`connect-url-maps-name`, default `url_maps.xml`) renames it. With Generate Groups off (a shell build) it is written with an empty TopicMap.
 
 ```bash
-# If project file available
-bash scripts/detect-entry-point.sh <project.wep>
-# Then look for url_maps.xml in the output directory
+python scripts/parse-url-maps.py "<output-dir>/url_maps.xml" [json|table] --check
 ```
 
-Standard location: `<output>/url_maps.xml`
+Exit 0 clean, 1 when `--check` finds problems, 2 when the file is missing or not XML. JSON (with `--check`): `{topics: [{topic_id, context, url, exact_url, static_url, title}], missing_files: [...], duplicates: [{context, topic_id, count}]}`.
 
-If not found, ask user for the path to the Reverb output directory.
+## Structure
 
-## Step 2: Parse Topic Mappings
-
-Extract CSH topic information:
-
-```bash
-python scripts/parse-url-maps.py <url-maps-file> [format]
+```xml
+<Report version="1.0" xmlns="urn:WebWorks-Reports-Schema">
+  <Project projectID="…" formatVersion="…" runtimeVersion="…">
+    <Entry name="default" href="index.html"/>
+    <TopicMap>
+      <Topic context="<group context>" topic="whats_new" path="Getting Started\whats_new.html"
+             title="What's New" href="index.html#context/whats_new"
+             hrefExact="index.html#context/<group context>/whats_new" groupID="…" documentID="…"/>
+    </TopicMap>
+    <PageMap>…</PageMap>        <!-- every page: basename, path, title, href="index.html#page/…" -->
+    <BaggageMap>…</BaggageMap>  <!-- copied baggage files -->
+  </Project>
+</Report>
 ```
 
-Format options:
-- `json` (default) - Structured output for programmatic use
-- `table` - Human-readable table format
+| Attribute | Meaning |
+|-----------|---------|
+| `topic` | The CSH topic name (a paragraph's `topic` in the build's link data) |
+| `context` | The group's context; `hrefExact` uses it |
+| `href` | `<entry>#context/<topic>`: opens the first group that has the topic |
+| `hrefExact` | `<entry>#context/<context>/<topic>`: opens it in that group |
+| `path` | Windows path of the page, relative to `url_maps.xml` (the no-JavaScript link) |
+| `title` | The page's title |
 
-## Step 3: Analyze Link Structure
+## Reading `--check`
 
-For each topic, verify:
-
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `@topic` | CSH identifier used in help calls | `whats_new` |
-| `@href` | JavaScript-based pretty URL | `index.html#context/whats_new` |
-| `@path` | Static HTML path for direct linking | `Getting Started\whats_new.html` |
-| `@title` | Display name | `What's New` |
-
-## Step 4: Validate Links (Optional)
-
-If requested, verify that referenced HTML files exist:
-
-```bash
-# For each topic in url_maps.xml
-# Check if @path file exists in output directory
-```
-
-Report:
-- Total topics found
-- Valid links (file exists)
-- Broken links (file missing)
-- Duplicate topic IDs (if any)
-
-## Step 5: Report Findings
-
-Present CSH analysis to user:
-
-**Summary:**
-```
-CSH Analysis for: {project-name}
-- Total Topics: {count}
-- Valid Links: {count}
-- Broken Links: {count}
-```
-
-**Topic List (if requested):**
-```
-| Topic ID | Title | Path |
-|----------|-------|------|
-| {topic}  | {title} | {path} |
-```
-
-**Common Issues:**
-- Missing url_maps.xml - CSH not enabled in FormatSettings
-- Broken links - Topics may have been excluded from build
-- Duplicate IDs - Multiple topics assigned same CSH identifier
-</process>
-
-<success_criteria>
-This workflow is complete when:
-- [ ] url_maps.xml located in output
-- [ ] Topic mappings parsed successfully
-- [ ] Topic count reported
-- [ ] Link structure explained
-- [ ] Any issues (broken links, duplicates) reported
-</success_criteria>
+- **Missing files** mean a partial or stale deploy, not a topic dropped from the build; entries come from the same build's links.
+- **Duplicates** are reported only within one context. The same topic in several groups is legal: `href` picks the first, `hrefExact` disambiguates.

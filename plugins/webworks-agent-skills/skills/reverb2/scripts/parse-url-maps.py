@@ -6,24 +6,39 @@ Parses url_maps.xml from Reverb output to extract Context Sensitive Help (CSH)
 link mappings. Returns JSON with all CSH entries.
 
 Usage:
-    python parse-url-maps.py <url-maps-file> [format]
+    python parse-url-maps.py <url-maps-file> [format] [--check]
 
 Arguments:
     url-maps-file - Path to url_maps.xml from Reverb output
     format        - Output format: json (default) or table
+    --check       - Also report topics whose file is missing on disk and
+                    topic names repeated within one context
 
 Output:
-    JSON array of CSH mappings with topic_id, url, static_url, and title
+    JSON array of CSH mappings with topic_id, context, url, exact_url,
+    static_url, and title. With --check, a JSON object
+    {"topics": [...], "missing_files": [...], "duplicates": [...]}.
 
-Example url_maps.xml structure:
-    <URLMaps>
+Exit codes:
+    0 - parsed (and, with --check, no missing files or duplicates)
+    1 - --check found missing files or duplicates
+    2 - file missing or not parseable XML
+
+url_maps.xml structure (written by Shared/reverb/url_maps.xsl):
+    <Report version="1.0" xmlns="urn:WebWorks-Reports-Schema">
+      <Project projectID=".." formatVersion=".." runtimeVersion="..">
+        <Entry name="default" href="index.html"/>
         <TopicMap>
-            <Topic topic="whats_new" path="Getting Started\\whats_new.html"
-                   href="#context/whats_new" title="What's New" />
-            <Topic topic="advanced" path="Advanced\\advanced.html"
-                   href="#context/advanced" title="Advanced Features" />
+          <Topic context="<group context>" topic="whats_new"
+                 path="Getting Started\\whats_new.html" title="What's New"
+                 href="index.html#context/whats_new"
+                 hrefExact="index.html#context/<group context>/whats_new"
+                 groupID=".." documentID=".."/>
         </TopicMap>
-    </URLMaps>
+        <PageMap>...</PageMap>
+        <BaggageMap>...</BaggageMap>
+      </Project>
+    </Report>
 """
 
 import sys
@@ -68,24 +83,24 @@ def success_log(message: str) -> None:
     print(f"{GREEN}[SUCCESS]{NC} {message}", file=sys.stderr)
 
 
+class UrlMapsError(Exception):
+    """url_maps.xml is missing or unreadable."""
+
+
 def parse_url_maps(url_maps_file: str) -> list[dict]:
     """Parse url_maps.xml and extract CSH topic mappings."""
     debug_log(f"Parsing url_maps.xml: {url_maps_file}")
 
-    # Check if file exists
-    if not Path(url_maps_file).exists():
-        error_log(f"url_maps.xml not found: {url_maps_file}")
-        return []
+    if not Path(url_maps_file).is_file():
+        raise UrlMapsError(f"url_maps.xml not found: {url_maps_file}")
 
     try:
         tree = ET.parse(url_maps_file)
         root = tree.getroot()
     except ET.ParseError as e:
-        error_log(f"Failed to parse XML: {e}")
-        return []
-    except Exception as e:
-        error_log(f"Failed to read file: {e}")
-        return []
+        raise UrlMapsError(f"Failed to parse XML: {e}") from e
+    except OSError as e:
+        raise UrlMapsError(f"Failed to read file: {e}") from e
 
     # Handle namespace - Reverb uses this namespace in url_maps.xml
     ns = {'ww': 'urn:WebWorks-Reports-Schema'}
@@ -109,13 +124,15 @@ def parse_url_maps(url_maps_file: str) -> list[dict]:
         path = topic_elem.get('path', '')
         title = topic_elem.get('title', '')
 
-        # Convert backslashes to forward slashes for web URLs
+        # path is a Windows file path relative to url_maps.xml
         static_url = path.replace('\\', '/')
 
         if topic_id and url and static_url:
             topics.append({
                 'topic_id': topic_id,
+                'context': topic_elem.get('context', ''),
                 'url': url,
+                'exact_url': topic_elem.get('hrefExact', ''),
                 'static_url': static_url,
                 'title': title
             })
@@ -127,6 +144,24 @@ def parse_url_maps(url_maps_file: str) -> list[dict]:
         debug_log("TopicMap is empty (no CSH links configured)")
 
     return topics
+
+
+def check_topics(url_maps_file: str, topics: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Return (topics whose file is missing, topic names repeated in one context).
+
+    The same topic name in different contexts (groups) is legal: the bare
+    #context/<topic> href opens the first group that has it, and hrefExact
+    picks one. Only a repeat within one context is ambiguous.
+    """
+    base = Path(url_maps_file).parent
+    missing = [t for t in topics if not (base / t['static_url']).is_file()]
+    seen: dict[tuple[str, str], int] = {}
+    for t in topics:
+        key = (t['context'], t['topic_id'])
+        seen[key] = seen.get(key, 0) + 1
+    duplicates = [{'context': c, 'topic_id': tid, 'count': n}
+                  for (c, tid), n in sorted(seen.items()) if n > 1]
+    return missing, duplicates
 
 
 def format_as_table(topics: list[dict]) -> str:
@@ -177,6 +212,9 @@ Examples:
 
     # Output CSH links as table
     %(prog)s output/url_maps.xml table
+
+    # Also check that every topic's file exists and no context repeats a topic
+    %(prog)s output/url_maps.xml --check
 """
     )
 
@@ -185,19 +223,37 @@ Examples:
     parser.add_argument('format', nargs='?', default='json',
                         choices=['json', 'table'],
                         help='Output format: json (default) or table')
+    parser.add_argument('--check', action='store_true',
+                        help='Report missing topic files and per-context duplicates')
 
     args = parser.parse_args()
 
-    # Parse url_maps.xml
-    topics = parse_url_maps(args.url_maps_file)
+    try:
+        topics = parse_url_maps(args.url_maps_file)
+    except UrlMapsError as e:
+        error_log(str(e))
+        return 2
 
-    # Output based on format
+    if not args.check:
+        if args.format == 'json':
+            print(json.dumps(topics, indent=2))
+        else:
+            print(format_as_table(topics))
+        return 0
+
+    missing, duplicates = check_topics(args.url_maps_file, topics)
     if args.format == 'json':
-        print(json.dumps(topics, indent=2))
-    elif args.format == 'table':
+        print(json.dumps({'topics': topics, 'missing_files': missing,
+                          'duplicates': duplicates}, indent=2))
+    else:
         print(format_as_table(topics))
-
-    return 0
+        print(f"\n{len(topics)} topics, {len(missing)} missing files, "
+              f"{len(duplicates)} duplicate topic names within a context")
+        for t in missing:
+            print(f"  missing: {t['static_url']} (topic {t['topic_id']})")
+        for d in duplicates:
+            print(f"  duplicate: {d['topic_id']} x{d['count']} in context {d['context']}")
+    return 1 if missing or duplicates else 0
 
 
 if __name__ == '__main__':

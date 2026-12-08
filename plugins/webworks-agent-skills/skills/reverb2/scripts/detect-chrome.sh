@@ -2,8 +2,9 @@
 ################################################################################
 # detect-chrome.sh
 #
-# Detects Chrome/Chromium installation on Windows for use with Puppeteer.
-# Searches common installation paths and respects environment variable overrides.
+# Detects a Chrome, Chromium, or Edge executable for use with Puppeteer.
+# Checks CHROME_PATH, then the standard install paths on Windows (Git Bash),
+# macOS, and Linux, then the PATH.
 #
 # Usage:
 #   ./detect-chrome.sh
@@ -61,16 +62,21 @@ detect_chrome() {
         fi
     fi
 
-    # Common Windows Chrome installation paths
+    # Standard installation paths. LOCALAPPDATA/PROGRAMFILES are unset outside
+    # Windows, so default them to empty rather than tripping `set -u`.
     local chrome_paths=(
         "/c/Program Files/Google/Chrome/Application/chrome.exe"
         "/c/Program Files (x86)/Google/Chrome/Application/chrome.exe"
-        "$LOCALAPPDATA/Google/Chrome/Application/chrome.exe"
-        "$PROGRAMFILES/Google/Chrome/Application/chrome.exe"
+        "${LOCALAPPDATA:-}/Google/Chrome/Application/chrome.exe"
+        "${PROGRAMFILES:-}/Google/Chrome/Application/chrome.exe"
         # Edge Chromium (fallback)
         "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
         "/c/Program Files/Microsoft/Edge/Application/msedge.exe"
-        "$PROGRAMFILES/Microsoft/Edge/Application/msedge.exe"
+        "${PROGRAMFILES:-}/Microsoft/Edge/Application/msedge.exe"
+        # macOS
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        "/Applications/Chromium.app/Contents/MacOS/Chromium"
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
     )
 
     # Search for Chrome in standard locations
@@ -83,11 +89,21 @@ detect_chrome() {
         fi
     done
 
+    # Linux and anything else on the PATH
+    local name
+    for name in google-chrome google-chrome-stable chromium chromium-browser microsoft-edge; do
+        if command -v "$name" >/dev/null 2>&1; then
+            success_log "Found Chrome on PATH: $(command -v "$name")"
+            command -v "$name"
+            return 0
+        fi
+    done
+
     # Chrome not found
     error_log "Chrome/Edge not found in any standard location"
     error_log ""
     error_log "Please install Chrome or set CHROME_PATH environment variable:"
-    error_log "  export CHROME_PATH=\"/c/path/to/chrome.exe\""
+    error_log "  export CHROME_PATH=\"/path/to/chrome\""
     error_log ""
     error_log "Download Chrome from: https://www.google.com/chrome/"
 

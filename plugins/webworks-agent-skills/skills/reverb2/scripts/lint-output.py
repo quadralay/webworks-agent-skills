@@ -37,11 +37,11 @@ Checks
    Each manifest parcel `<Name>` is published as a deploy unit: `<Name>.html`
    (the manifest href target), the `<Name>/` content directory, and the runtime
    chunks `<Name>_ix.html` / `<Name>_lx.js` / `<Name>_sx.js`. Which chunks are
-   required is version/feature dependent — older builds omit the `_lx.js`
-   landmark chunk, search-disabled builds omit `_sx.js` — so the required chunk
-   set is read from the build's own `scripts/connect.js` (it pushes
-   `parcel_directory_url + '<suffix>'` for each chunk it fetches). A missing
-   member means a broken parcel.
+   required is read from the output itself: a chunk the build's
+   `scripts/connect.js` never fetches is not required (pre-2026.1 builds have
+   no `_lx.js`), and `_ix.html` is required only when index.html carries the
+   Index tab (Generate Index is on; it defaults to off). A missing member means
+   a broken parcel.
 
 4. reference-integrity  (warn)
    Local `scripts/` and `css/` assets referenced by `index.html`
@@ -151,9 +151,12 @@ GID_SIMPLE_PREFIXES = ('id', 'toc', 'data')
 GID_PAGE_PREFIX = 'page'
 
 # Per-parcel runtime chunk suffixes. Which of these a build emits is version- and
-# feature-dependent, so the *required* subset is read from the build's own
-# connect.js rather than assumed (see expected_chunk_suffixes).
+# setting-dependent, so the *required* subset is read from the build's own
+# output rather than assumed (see expected_chunk_suffixes).
 CHUNK_SUFFIXES = ('_ix.html', '_lx.js', '_sx.js')
+INDEX_CHUNK_SUFFIX = '_ix.html'
+# Connect.asp emits this Index tab only under the index-enabled condition.
+INDEX_TAB_MARKER = 'ww_skin_menu_nav_type_index'
 
 # Root-level shell HTML pages scanned for self-closed elements in addition to
 # index.html and the per-parcel pages. Only those that exist are scanned.
@@ -494,22 +497,32 @@ def _read_text(path: Path) -> str:
 
 
 def expected_chunk_suffixes(output_dir: Path) -> list[str]:
-    """Return the parcel-chunk suffixes this build's connect.js actually fetches.
+    """Return the parcel-chunk suffixes this build's output requires.
 
-    The required deploy-unit chunks are version/feature dependent: every build
-    fetches `_ix.html`, newer builds also fetch the `_lx.js` landmark chunk, and
-    `_sx.js` is present when search is enabled. connect.js is the source of truth
-    — it pushes `parcel_directory_url + '<suffix>'` for each chunk it loads — so a
-    suffix is required iff it appears there. If connect.js cannot be read, only
-    the always-present deploy-unit members (`<Name>.html`, `<Name>/`) are
-    required; the missing connect.js itself surfaces via reference-integrity.
+    connect.js is the source of truth for what the runtime fetches: it pushes
+    `parcel_directory_url + '<suffix>'` for each chunk, so a suffix it never
+    mentions is not required (pre-2026.1 builds have no `_lx.js`). `_ix.html`
+    is the exception: connect.js always names it, but the build writes it only
+    when Generate Index (`index-generate`, default false) is on. That setting
+    also emits the Index tab (`ww_skin_menu_nav_type_index`) into index.html,
+    so `_ix.html` is required only when index.html carries that tab. If
+    connect.js cannot be read, only `<Name>.html` and `<Name>/` are required;
+    the missing connect.js itself surfaces via reference-integrity.
     """
     connect = output_dir / 'scripts' / 'connect.js'
     try:
         text = connect.read_text(encoding='utf-8', errors='replace')
     except OSError:
         return []
-    return [suffix for suffix in CHUNK_SUFFIXES if suffix in text]
+    suffixes = [suffix for suffix in CHUNK_SUFFIXES if suffix in text]
+    if INDEX_CHUNK_SUFFIX in suffixes:
+        try:
+            entry = _read_text(output_dir / 'index.html')
+        except OSError:
+            entry = ''
+        if INDEX_TAB_MARKER not in entry:
+            suffixes.remove(INDEX_CHUNK_SUFFIX)
+    return suffixes
 
 
 def check_self_closed(

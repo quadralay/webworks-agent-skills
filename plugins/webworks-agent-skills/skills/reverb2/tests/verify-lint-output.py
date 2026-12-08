@@ -293,6 +293,31 @@ def test_cli_older_build_omits_lx_chunk() -> None:
               ok, f"rc={proc.returncode} findings={du}")
 
 
+def test_cli_index_off_omits_ix_chunk() -> None:
+    # Generate Index defaults to off: the build writes no <Name>_ix.html and no
+    # Index tab, though connect.js still names _ix.html. Must NOT be flagged.
+    with CopyOfGood() as root:
+        os.remove(root / 'Alpha_ix.html')
+        os.remove(root / 'Bravo_ix.html')
+        index = root / 'index.html'
+        _write(index, _read(index).replace('ww_skin_menu_nav_type_index', ''))
+        proc = run_cli(str(root), '--json')
+        du = _checks_present(_findings(proc), 'parcel-deploy-unit')
+        ok = proc.returncode == 0 and du == []
+        check("CLI: index-off build (no Index tab) is not flagged for missing _ix.html",
+              ok, f"rc={proc.returncode} findings={du}")
+
+
+def test_cli_index_on_requires_ix_chunk() -> None:
+    with CopyOfGood() as root:
+        os.remove(root / 'Alpha_ix.html')
+        proc = run_cli(str(root), '--json')
+        du = _checks_present(_findings(proc), 'parcel-deploy-unit')
+        ok = proc.returncode == 1 and any(f['file'] == 'Alpha_ix.html' for f in du)
+        check("CLI: index-on build (Index tab present) flags missing _ix.html, exit 1",
+              ok, f"rc={proc.returncode} findings={du}")
+
+
 def test_cli_missing_content_dir() -> None:
     with CopyOfGood() as root:
         shutil.rmtree(root / 'Alpha')
@@ -425,6 +450,8 @@ def main() -> int:
         test_cli_li_anchor_mismatch,
         test_cli_missing_deploy_file,
         test_cli_older_build_omits_lx_chunk,
+        test_cli_index_off_omits_ix_chunk,
+        test_cli_index_on_requires_ix_chunk,
         test_cli_missing_content_dir,
         test_cli_missing_asset_warns,
         test_build_renders_splash_groups,

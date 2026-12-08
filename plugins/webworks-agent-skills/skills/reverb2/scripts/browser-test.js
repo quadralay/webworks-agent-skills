@@ -356,7 +356,7 @@ async function analyzeComponents(page, results) {
       };
 
       if (toolbarPresent) {
-        const logo = document.getElementById('ww_skin_toolbar_logo');
+        const logo = document.querySelector('.ww_skin_toolbar_logo');
         if (logo) {
           components.toolbar.logo = logo.src || 'present';
         }
@@ -372,7 +372,7 @@ async function analyzeComponents(page, results) {
       };
 
       if (headerPresent) {
-        const logo = document.getElementById('ww_skin_header_logo');
+        const logo = document.querySelector('.ww_skin_header_logo');
         if (logo) {
           components.header.logo = logo.src || 'present';
         }
@@ -381,7 +381,8 @@ async function analyzeComponents(page, results) {
       // Footer - Dual-mode detection (end-of-layout or end-of-page)
       const footerDiv = document.getElementById('footer_div');
       const hasEndOfLayoutFooter = footerDiv && footerDiv.childNodes.length > 0;
-      const hasEndOfPageFooter = document.getElementById('ww_skin_footer') !== null;
+      // Page-end footers are placed inside #page_div (and #search_div) instead.
+      const hasEndOfPageFooter = document.querySelector('#page_div .ww_skin_footer') !== null;
       const footerPresent = hasEndOfLayoutFooter || hasEndOfPageFooter;
 
       components.footer = {
@@ -391,7 +392,7 @@ async function analyzeComponents(page, results) {
       };
 
       if (footerPresent) {
-        const logo = document.getElementById('ww_skin_footer_logo');
+        const logo = document.querySelector('.ww_skin_footer_logo');
         if (logo) {
           components.footer.logo = logo.src || 'present';
         }
