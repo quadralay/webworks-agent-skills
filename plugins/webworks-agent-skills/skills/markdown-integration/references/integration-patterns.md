@@ -32,7 +32,7 @@ Values are per target: **Target > Variables** in Designer, stored in the project
 </FormatConfiguration>
 ```
 
-An AutoMap job's `<Target>` can replace listed variables for that build; see the `automap` skill's `references/job-file-guide.md` (`<Variables>` Element). In a job, an omitted `UseDocumentValue` reads as `False`.
+An AutoMap job's `<Target>` can replace listed variables for that build; see the `automap` skill's `references/job-file-guide.md` (§ Overrides). In a job, an omitted `UseDocumentValue` reads as `False`.
 
 - **Only `UseDocumentValue="False"` entries reach the adapter.** A scanned variable is added with **Use Document Value** on and an empty value; typing a value in the Variables window turns it off. When you edit project XML, set `UseDocumentValue="False"` yourself.
 - **A variable that doesn't reach the adapter** is published as the literal `$name;`. One that reaches it with an empty value is removed.

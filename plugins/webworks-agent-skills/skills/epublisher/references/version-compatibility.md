@@ -28,8 +28,8 @@ Check the user's ePublisher version before recommending anything listed here. Tw
 - Federated parcel composition (Reverb 2.0): `.wacj` composition jobs, per-target deploy scope (`<Format DeployScope>`, `--deployscope`; Everything / Groups / Shell), and `wwcomposition*` deployed records.
 - Amazon S3 + CloudFront deploy destinations, and `--dryrun`.
 - Inline destination definitions in `.waj`/`.wacj` (`<DeploySettings>`) and the `--deploysettings` overlay file.
-- AutoMap workspaces (`--addworkspace`, `--removeworkspace`, `--listworkspaces`).
-- A `.wacj` passes its run-wide switches (`-s`, `-c`, `-u`, `-q`, `-f`, `--skip-reports`, `--dryrun`) to its `build="true"` member builds.
+- AutoMap workspaces (`automap-workspace.xml` destinations; `--addworkspace`, `--removeworkspace`, `--listworkspaces`): build 4785 and later.
+- A `.wacj` passes its run-wide switches (`-s`, `-c`, `-u`, `-q`, `-f`, `--skip-reports`) to its `build="true"` member builds: build 4785 and later (`--dryrun` from the first 2026.1 build).
 - A failed deploy is an error and sets the exit status. Earlier versions warned and exited 0.
 
 **Formats:**
