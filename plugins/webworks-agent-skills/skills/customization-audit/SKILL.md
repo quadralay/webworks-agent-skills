@@ -32,7 +32,7 @@ py -3 scripts/audit-overrides.py <command> --project <file.wep> [--install-root 
 | `discover` | Per-format fork-point across all installed versions, confidence, and staleness against the lock | |
 | `audit` | 2-way diff per override, annotation and SCSS-prefix signals, SCSS missing variables, partial wiring, dangling `wwpage:attribute-*` references | `--baseline-version`, `--annotation-pattern <regex>` (repeatable; default `\bEPUB\d+\b`, `\bWEBWORKS\b`), `--theme-prefix <name>` (repeatable; default auto-detect) |
 | `drift` | 3-way verdict per forked override: `manual-merge`, `auto-mergeable`, `fast-forward`, `redundant`, `in-sync`; lists files dropped upstream | `--to-version` (required), `--from-version` (default: the baseline below) |
-| `reconcile` | Applies `cleanup` and `drift`, re-points a locked `FormatVersion` | `--to-version` (required), `--from-version`, `--apply`, `--backup-dir`, `--skip-removals`, `--skip-merge`, `--skip-lock-bump` |
+| `reconcile` | Applies `cleanup` and `drift`, re-points a locked `FormatVersion` | `--to-version` (required), `--from-version`, `--apply`, `--backup-dir`, `--skip-removals`, `--skip-merge`, `--skip-lock-bump`, `--include-retired` |
 
 Upgrade order: `enumerate` → `cleanup` → `discover` → `audit` → `drift` → `reconcile` (dry run) → `reconcile --apply`. Then rebuild with the automap skill.
 
@@ -49,7 +49,7 @@ Mode A (fork-point version installed, 3-way) versus Mode B (gone, 2-way plus inf
 
 ## Rules
 
-- Before `reconcile --apply` deletes a `retired-format` scope (WebWorks Help 5.0, WebWorks Reverb), confirm with the user that its targets are being retired or migrated. Both formats still ship, and the deletion removes customizations from targets that build with them.
+- `reconcile` keeps a `retired-format` folder (WebWorks Help 5.0, WebWorks Reverb) while any target still builds with that format, and lists it under `KEEP`. Both formats still ship, so deleting it removes live customizations. Pass `--include-retired` only after the user confirms those targets are being dropped or migrated.
 - Never hardcode the SCSS custom-variable prefix; pass `--theme-prefix` only to declare one the user named.
 - In Mode B, report classifications as inferred and say the confidence is reduced.
 - A project created from a `.wxsp` builds from `Formats\<FormatName>.base\`, not the installation. Differences between `.base` and the installed files are a stale snapshot, not customization. Recommend saving the Stationery again from its design project, then re-auditing.

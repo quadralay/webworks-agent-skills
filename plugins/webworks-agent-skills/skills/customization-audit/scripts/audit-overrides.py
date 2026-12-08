@@ -769,7 +769,8 @@ def check_dangling_references(overrides: list[Override], baseline_root: Optional
 # --------------------------------------------------------------------------- #
 # Formats WebWorks recommends moving off (to WebWorks Reverb 2.0). Both still
 # ship, so the product doesn't mark them retired; cleanup recommends removing
-# their overrides wholesale and drift skips them. (Maintained list.)
+# their overrides wholesale, drift skips them, and reconcile keeps any a target
+# still builds with unless --include-retired. (Maintained list.)
 RETIRED_FORMATS = {
     "WebWorks Help 5.0",
     "WebWorks Reverb",        # Reverb 1.x
@@ -1404,7 +1405,7 @@ def repoint_format_version(project_path: Path, to_ver: str) -> bool:
 
 @dataclass
 class ReconcileAction:
-    op: str           # delete-file | delete-dir | merge | conflict | repoint-lock
+    op: str           # delete-file | delete-dir | merge | conflict | repoint-lock | keep-retired (reported, never run)
     target: str       # path relative to project dir (or project filename)
     reason: str
     abs_path: str = ""
@@ -1414,16 +1415,35 @@ def _under_any(location: str, dirs: set[str]) -> bool:
     return any(location == d or location.startswith(d + "/") for d in dirs)
 
 
+def targets_using_scope(scope_target: str, project: ProjectInfo) -> tuple[str, list[str]]:
+    """(format, targets building with it) for a `Formats/<format>` or `Targets/<target>` scope."""
+    level, _, name = scope_target.partition("/")
+    if level == "Targets":
+        return project.target_to_format.get(name, ""), ([name] if name in project.target_to_format else [])
+    return name, [t for t, fmt in project.target_to_format.items() if fmt == name]
+
+
 def plan_reconcile(project: ProjectInfo, overrides: list[Override], from_root: Path,
-                   to_root: Path, args) -> list[ReconcileAction]:
+                   to_root: Path, args) -> tuple[list[ReconcileAction], list[ReconcileAction]]:
+    """Return (actions, kept): `kept` lists retired-format scopes left in place
+    because a target still builds with them (unless --include-retired)."""
     project_dir = project.path.parent
     actions: list[ReconcileAction] = []
+    kept: list[ReconcileAction] = []
     deleted_dirs: set[str] = set()
     deleted_files: set[str] = set()
 
     # 1) Removals (retired / orphan / cruft / redundant) from the cleanup engine.
     if not args.skip_removals:
         for f in detect_removals(overrides, project):
+            if f.category == "retired-format" and not args.include_retired:
+                fmt, users = targets_using_scope(f.target, project)
+                if users:
+                    kept.append(ReconcileAction(
+                        "keep-retired", f.target,
+                        f"format '{fmt}' is retired but target(s) {', '.join(users)} still build with it",
+                        str(project_dir / f.target)))
+                    continue
             if f.kind == "scope":
                 actions.append(ReconcileAction("delete-dir", f.target, f.reason, str(project_dir / f.target)))
                 deleted_dirs.add(f.target)
@@ -1461,7 +1481,7 @@ def plan_reconcile(project: ProjectInfo, overrides: list[Override], from_root: P
     if not args.skip_lock_bump and project.lock_state == "locked":
         actions.append(ReconcileAction("repoint-lock", project.path.name,
                                        f"bump locked FormatVersion -> {args.to_version}", str(project.path)))
-    return actions
+    return actions, kept
 
 
 def _backup(abs_path: Path, project_dir: Path, backup_dir: Path) -> Optional[str]:
@@ -1545,7 +1565,7 @@ def cmd_reconcile(args) -> int:
 
     overrides = enumerate_overrides(project)
     classify_overrides(overrides, from_root)
-    actions = plan_reconcile(project, overrides, from_root, to_root, args)
+    actions, kept = plan_reconcile(project, overrides, from_root, to_root, args)
 
     # Pre-compute merge content for merge/conflict actions (authoritative via git).
     a_merge_payload.clear()
@@ -1574,7 +1594,8 @@ def cmd_reconcile(args) -> int:
 
     if args.format == "json":
         emit_json({"project": project, "fromVersion": from_ver, "toVersion": to_ver,
-                   "apply": bool(args.apply), "counts": counts, "actions": actions})
+                   "apply": bool(args.apply), "counts": counts, "actions": actions,
+                   "keptRetired": kept})
         if args.apply:
             backup_dir = Path(args.backup_dir) if args.backup_dir else project.path.parent / f".reconcile-backup-{to_ver}"
             execute_reconcile(actions, project, to_ver, backup_dir)
@@ -1589,6 +1610,12 @@ def cmd_reconcile(args) -> int:
     for a in sorted(actions, key=lambda x: x.op):
         print(f"  {labels.get(a.op, a.op):<11} {a.target}")
         print(f"        {a.reason}")
+    if kept:
+        print()
+        print(f"  Kept {len(kept)} retired-format folder(s) still in use (pass --include-retired to delete):")
+        for k in kept:
+            print(f"  {'KEEP':<11} {k.target}")
+            print(f"        {k.reason}")
     print()
     if not args.apply:
         print("  Dry-run only. Re-run with --apply to execute.")
@@ -1647,6 +1674,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_rec.add_argument("--skip-removals", action="store_true", help="Do not delete retired/orphan/cruft/redundant.")
     p_rec.add_argument("--skip-merge", action="store_true", help="Do not 3-way merge or write conflict artifacts.")
     p_rec.add_argument("--skip-lock-bump", action="store_true", help="Do not re-point the locked FormatVersion.")
+    p_rec.add_argument("--include-retired", action="store_true",
+                       help="Also delete retired-format folders that a target still builds with "
+                            "(default: keep and report them).")
     p_rec.set_defaults(func=cmd_reconcile)
 
     p_aud = sub.add_parser("audit", help="Full audit pass (classification + drift summary).")

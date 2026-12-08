@@ -57,6 +57,6 @@ In order of preference:
 
 ## Retired Formats
 
-`RETIRED_FORMATS` in the script lists WebWorks Help 5.0 and WebWorks Reverb (Reverb 1.x). `cleanup` recommends removing their override folders wholesale, `discover` and `drift` skip them, and `reconcile --apply` deletes them.
+`RETIRED_FORMATS` in the script lists WebWorks Help 5.0 and WebWorks Reverb (Reverb 1.x). `cleanup` recommends removing their override folders wholesale, and `discover` and `drift` skip them. `reconcile` deletes a retired-format folder only when no target builds with that format; folders a target still uses are kept and reported under `KEEP` unless you pass `--include-retired`.
 
-Both formats still ship with 2026.1, and the product doesn't mark them retired; the list reflects WebWorks' recommendation to move web help to WebWorks Reverb 2.0. Before applying a `retired-format` deletion, confirm with the user that the targets using that format are being dropped or migrated.
+Both formats still ship with 2026.1, and the product doesn't mark them retired; the list reflects WebWorks' recommendation to move web help to WebWorks Reverb 2.0. Pass `--include-retired` only after the user confirms the targets using that format are being dropped or migrated.
