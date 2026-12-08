@@ -5,8 +5,9 @@ Detects the WebWorks ePublisher AutoMap CLI installation on Windows.
 .DESCRIPTION
 Searches the Windows registry (64-bit and 32-bit hives). Each version key's
 ExePath names the AutoMap Administrator executable; the result is normalized
-to the CLI executable (WebWorks.Automap.exe) beside it. Only when no
-registry key has an ExePath value does it look for the CLI executable in the
+to the CLI executable (WebWorks.Automap.exe) beside it. When no registry key
+leads to a CLI executable that exists (no keys, or only keys left behind by
+a removed or moved installation), it looks for the CLI executable in the
 default Program Files locations.
 
 When multiple versions are installed, the highest version wins; on a version
@@ -69,52 +70,57 @@ function ConvertTo-CliPath {
     return $ExePath
 }
 
-$candidates = @()
+# Registry candidates: one per version key with an ExePath value.
+function Get-RegistryCandidates {
+    param([string[]]$Hives, [string]$Version)
 
-# --- Registry detection ---
-for ($hiveIndex = 0; $hiveIndex -lt $registryHives.Count; $hiveIndex++) {
-    $hive = $registryHives[$hiveIndex]
-    Write-Verbose "Querying registry path: $hive"
+    $candidates = @()
+    for ($hiveIndex = 0; $hiveIndex -lt $Hives.Count; $hiveIndex++) {
+        $hive = $Hives[$hiveIndex]
+        Write-Verbose "Querying registry path: $hive"
 
-    if (-not (Test-Path -LiteralPath $hive)) {
-        Write-Verbose "Registry path not present: $hive"
-        continue
-    }
-
-    foreach ($key in Get-ChildItem -LiteralPath $hive) {
-        $keyVersion = $key.PSChildName
-        if ($Version -and ($keyVersion -ne $Version)) { continue }
-
-        $props = Get-ItemProperty -LiteralPath $key.PSPath
-        $exePath = $null
-        $buildNumber = $null
-        if ($props.PSObject.Properties['ExePath']) { $exePath = [string]$props.ExePath }
-        if ($props.PSObject.Properties['Version']) {
-            # Version value looks like "26.1.4712"; build is the last fragment.
-            $fragments = ([string]$props.Version).Split('.')
-            $buildNumber = $fragments[$fragments.Count - 1]
-        }
-        if (-not $exePath) {
-            Write-Verbose "No ExePath value under $($key.PSPath); skipping"
+        if (-not (Test-Path -LiteralPath $hive)) {
+            Write-Verbose "Registry path not present: $hive"
             continue
         }
 
-        Write-Verbose "Found $keyVersion -> $exePath"
-        $candidates += [pscustomobject]@{
-            SortKey      = ConvertTo-SortableVersion $keyVersion
-            HivePriority = $hiveIndex
-            CliPath      = ConvertTo-CliPath $exePath
-            Build        = $buildNumber
+        foreach ($key in Get-ChildItem -LiteralPath $hive) {
+            $keyVersion = $key.PSChildName
+            if ($Version -and ($keyVersion -ne $Version)) { continue }
+
+            $props = Get-ItemProperty -LiteralPath $key.PSPath
+            $exePath = $null
+            $buildNumber = $null
+            if ($props.PSObject.Properties['ExePath']) { $exePath = [string]$props.ExePath }
+            if ($props.PSObject.Properties['Version']) {
+                # Version value looks like "26.1.4712"; build is the last fragment.
+                $fragments = ([string]$props.Version).Split('.')
+                $buildNumber = $fragments[$fragments.Count - 1]
+            }
+            if (-not $exePath) {
+                Write-Verbose "No ExePath value under $($key.PSPath); skipping"
+                continue
+            }
+
+            Write-Verbose "Found $keyVersion -> $exePath"
+            $candidates += [pscustomobject]@{
+                SortKey      = ConvertTo-SortableVersion $keyVersion
+                HivePriority = $hiveIndex
+                CliPath      = ConvertTo-CliPath $exePath
+                Build        = $buildNumber
+            }
         }
     }
+    return $candidates
 }
 
-# --- Filesystem fallback (only when no registry key has an ExePath) ---
-if ($candidates.Count -eq 0) {
-    Write-Verbose 'Registry detection found no candidates; trying filesystem...'
+# Filesystem candidates: <root>\<n.n...>\ePublisher AutoMap\WebWorks.Automap.exe.
+function Get-FilesystemCandidates {
+    param([string[]]$Roots, [string]$Version)
 
-    for ($rootIndex = 0; $rootIndex -lt $fallbackRoots.Count; $rootIndex++) {
-        $root = $fallbackRoots[$rootIndex]
+    $candidates = @()
+    for ($rootIndex = 0; $rootIndex -lt $Roots.Count; $rootIndex++) {
+        $root = $Roots[$rootIndex]
         Write-Verbose "Checking: $root"
 
         if (-not (Test-Path -LiteralPath $root)) { continue }
@@ -133,22 +139,48 @@ if ($candidates.Count -eq 0) {
             }
         }
     }
+    return $candidates
 }
 
-# Highest version first; 64-bit preferred on a version tie. Validate each
-# candidate's CLI executable and return the first that exists.
-$ordered = $candidates | Sort-Object -Property @{Expression = 'SortKey'; Descending = $true },
-                                               @{Expression = 'HivePriority'; Descending = $false }
-foreach ($candidate in $ordered) {
-    if (Test-Path -LiteralPath $candidate.CliPath -PathType Leaf) {
-        Write-Output $candidate.CliPath
-        if ($ShowBuild -and $candidate.Build) {
-            Write-Output "Build: $($candidate.Build)"
+# Highest version first; on a version tie the earlier hive or root (64-bit)
+# wins. Returns the first candidate whose CLI executable exists, or $null.
+function Select-ExistingCli {
+    param([object[]]$Candidates)
+
+    $ordered = @($Candidates) | Sort-Object -Property @{Expression = 'SortKey'; Descending = $true },
+                                                      @{Expression = 'HivePriority'; Descending = $false }
+    foreach ($candidate in $ordered) {
+        if (Test-Path -LiteralPath $candidate.CliPath -PathType Leaf) { return $candidate }
+        Write-Verbose "CLI executable does not exist: $($candidate.CliPath)"
+    }
+    return $null
+}
+
+# Returns the detected installation as @{ CliPath; Build }, or $null. The
+# registry is authoritative; the filesystem is scanned only when no registry
+# key leads to an existing CLI executable.
+function Find-AutomapCli {
+    param([string[]]$RegistryHives, [string[]]$FallbackRoots, [string]$Version)
+
+    $found = Select-ExistingCli @(Get-RegistryCandidates -Hives $RegistryHives -Version $Version)
+    if ($found) { return $found }
+
+    Write-Verbose 'No registry key leads to an existing CLI executable; trying filesystem...'
+    return Select-ExistingCli @(Get-FilesystemCandidates -Roots $FallbackRoots -Version $Version)
+}
+
+# Dot-source this file to import its functions (e.g. from the test harness)
+# without running detection.
+if ($MyInvocation.InvocationName -ne '.') {
+    $found = Find-AutomapCli -RegistryHives $registryHives -FallbackRoots $fallbackRoots -Version $Version
+    if ($found) {
+        Write-Output $found.CliPath
+        if ($ShowBuild -and $found.Build) {
+            Write-Output "Build: $($found.Build)"
         }
         exit 0
     }
-    Write-Verbose "CLI executable does not exist: $($candidate.CliPath)"
-}
 
-[Console]::Error.WriteLine('[ERROR] AutoMap installation not found')
-exit 1
+    [Console]::Error.WriteLine('[ERROR] AutoMap installation not found')
+    exit 1
+}

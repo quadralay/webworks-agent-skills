@@ -2,7 +2,7 @@
 Invoke-Automap.ps1
 Wrapper for the WebWorks ePublisher AutoMap CLI (WebWorks.Automap.exe).
 
-The wrapper exists for exactly four jobs:
+The wrapper exists for exactly five jobs:
   1. Resolve the AutoMap executable (-ExePath, AUTOMAP_EXE_PATH env var, or
      auto-detection via Find-AutomapInstallation.ps1).
   2. Suppress AutoMap's streaming stdout (stderr passes through), reporting
@@ -13,7 +13,11 @@ The wrapper exists for exactly four jobs:
      targets belong to member builds, and the run-wide switches given reach
      build="true" members as given, so nothing is injected and no target is
      required (use --dryrun to rehearse a compose safely).
-  4. Scan generate.log files (and, for a .wacj, the composition's
+  4. Turn AutoMap's exit-0 non-builds into failures: a Stationery (.wxsp) or
+     a second file argument is refused before launch, and an unknown option
+     or "No job or project file specified" on AutoMap's stderr fails the
+     run, since AutoMap itself exits 0 for all of them.
+  5. Scan generate.log files (and, for a .wacj, the composition's
      <job name>-log.txt beside the file) after a successful run and report
      warning/error counts.
 
@@ -53,7 +57,9 @@ And an explicit -t/--target is required unless -NoDefaults or -AllTargets.
 Exit codes:
   0 - Build (or workspace command) succeeded
   1 - Build (or workspace command) failed
-  2 - Invalid arguments / no target specified
+  2 - Invalid arguments: refused by the wrapper (no target specified, a
+      .wxsp, more than one file) or reported by AutoMap (unknown option,
+      no job or project file)
   3 - AutoMap not found
   4 - Project file not found
 
@@ -62,7 +68,9 @@ Requires Windows PowerShell 5.1 or later.
 
 Set-StrictMode -Version 2.0
 
-$script:ProjectExtensionPattern = '\.(wep|wrp|waj|wacj|wxsp)$'
+# .wxsp is recognized only to refuse it: AutoMap skips a Stationery and exits
+# 0 without building.
+$script:ProjectExtensionPattern = '\.(wep|wrp|wrtp|waj|wacj|wxsp)$'
 $script:DefaultStagingRoot = Join-Path $env:USERPROFILE 'Documents\WebWorks ePublisher AutoMap\Staging'
 
 # The options that make an AutoMap run a workspace command (2026.1+), as the
@@ -98,6 +106,20 @@ $script:ErrorMarkers = @(
 $script:WarnMarkerPattern = (($script:WarnMarkers | ForEach-Object { [regex]::Escape($_) }) -join '|')
 $script:ErrorMarkerPattern = (($script:ErrorMarkers | ForEach-Object { [regex]::Escape($_) }) -join '|')
 
+# Lines AutoMap writes to stderr when it builds nothing yet exits 0, each
+# with the wrapper's explanation. The CLI writes them in English on every
+# locale (Common/Command/CommandParser.cs, Publish/Neo/AutomapCLI.cs).
+$script:NonBuildMarkers = @(
+    [pscustomobject]@{
+        Pattern = '^error:  unknown option '
+        Message = 'AutoMap rejected an unknown option (above) and ignored every argument after it.'
+    },
+    [pscustomobject]@{
+        Pattern = '^No job or project file specified'
+        Message = 'AutoMap found no job or project file to run. It takes exactly one, after all options; an option missing its value takes the next argument as that value.'
+    }
+)
+
 function Write-StderrLine {
     param([string]$Message)
     [Console]::Error.WriteLine($Message)
@@ -117,6 +139,10 @@ Wrapper options (before the first AutoMap option or the -- separator):
 Everything else is forwarded to WebWorks.Automap.exe verbatim. Run
 "WebWorks.Automap.exe --help" for the native option list (-c, -n, -t,
 --target, -d, -s, -l, --skip-reports, ...).
+
+AutoMap exits 0 without building for a Stationery (.wxsp), for more
+than one file, and for an unknown option; the wrapper fails those runs
+with exit 2.
 
 Defaults injected unless -NoDefaults: -n (unless deploy flags present),
 --skip-reports (2025.1+). An explicit -t/--target is required unless
@@ -150,7 +176,7 @@ Environment:
 '@
 }
 
-# Extracts target names from a project (.wep/.wrp/.wxsp) or job (.waj) file.
+# Extracts target names from a project (.wep/.wrp/.wrtp) or job (.waj) file.
 # Job-file targets carry an "(enabled)" suffix when marked build="True".
 function Get-ProjectTargets {
     param([string]$Path)
@@ -223,17 +249,38 @@ function Test-WorkspaceCommand {
     return $false
 }
 
-# Runs the AutoMap CLI and returns @{ ExitCode; Output }, with its stdout
-# captured as lines; stderr passes through. The CLI writes redirected output
-# as UTF-8, so decode it as UTF-8. Exits 1 if the executable cannot be run.
+# Runs the AutoMap CLI and returns @{ ExitCode; Output; NonBuildMessage },
+# with its stdout captured as lines. stderr passes through as it is written
+# and is checked for $script:NonBuildMarkers; NonBuildMessage holds the
+# explanation of the first one found, else $null. The CLI writes redirected
+# output as UTF-8, so decode it as UTF-8. Exits 1 if the executable cannot
+# be run.
 function Invoke-AutomapCli {
     param([string]$ExePath, [string[]]$Arguments)
 
+    # Redirected native stderr arrives as ErrorRecords, which a caller's
+    # 'Stop' preference would make terminating.
+    $ErrorActionPreference = 'Continue'
     $previousEncoding = [Console]::OutputEncoding
     try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $output = @(& $ExePath @Arguments)
-        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+        $output = New-Object System.Collections.Generic.List[object]
+        $nonBuildMessage = $null
+        & $ExePath @Arguments 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $line = $_.ToString()
+                Write-StderrLine $line
+                if (-not $nonBuildMessage) {
+                    foreach ($marker in $script:NonBuildMarkers) {
+                        if ($line -cmatch $marker.Pattern) { $nonBuildMessage = $marker.Message; break }
+                    }
+                }
+            }
+            else {
+                $output.Add($_)
+            }
+        }
+        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output.ToArray(); NonBuildMessage = $nonBuildMessage }
     }
     catch {
         Write-StderrLine "[ERROR] Failed to run AutoMap: $($_.Exception.Message)"
@@ -503,6 +550,10 @@ function Invoke-Main {
 
         $run = Invoke-AutomapCli -ExePath $exePath -Arguments $passthrough
         foreach ($line in $run.Output) { Write-Output $line }
+        if ($run.NonBuildMessage) {
+            Write-StderrLine "[ERROR] $($run.NonBuildMessage)"
+            exit 2
+        }
         if ($run.ExitCode -ne 0) {
             Write-StderrLine "[ERROR] Workspace command failed with exit code $($run.ExitCode)"
             exit 1
@@ -519,8 +570,19 @@ function Invoke-Main {
         })
 
     if ($projectFiles.Count -eq 0) {
-        Write-StderrLine '[ERROR] No project or job file (.wep, .wrp, .waj, .wacj, .wxsp) found in arguments'
+        Write-StderrLine '[ERROR] No project or job file (.wep, .wrp, .wrtp, .waj, .wacj) found in arguments'
         Show-Usage
+        exit 2
+    }
+
+    # AutoMap runs exactly one file, and skips a Stationery; either way it
+    # exits 0 having built nothing, so refuse both before launching.
+    if ($projectFiles.Count -gt 1) {
+        Write-StderrLine "[ERROR] AutoMap runs one job or project file at a time; got $($projectFiles.Count): $($projectFiles -join ', ')"
+        exit 2
+    }
+    if ($projectFiles[0] -match '\.wxsp$') {
+        Write-StderrLine "[ERROR] AutoMap does not build a Stationery (.wxsp): $($projectFiles[0]). Build a job (.waj) whose <Project path> names it."
         exit 2
     }
 
@@ -600,7 +662,8 @@ function Invoke-Main {
     # --- Execution ---------------------------------------------------------
     # AutoMap's streaming stdout (banner, per-pipeline progress) is captured
     # rather than shown, to keep output minimal; the log scan reads the
-    # staging folder the CLI reports from it. stderr passes through untouched.
+    # staging folder the CLI reports from it. stderr passes through as
+    # written, and a non-build line in it fails the run (Invoke-AutomapCli).
     # The start time is taken a minute early so a log is never mistaken for
     # a stale one because of coarse timestamps (FAT/exFAT keep 2-second
     # stamps) or a network share whose clock lags this machine's. The cost
@@ -613,6 +676,11 @@ function Invoke-Main {
     $cliOutput = $run.Output
     $stopwatch.Stop()
     $duration = [int][math]::Round($stopwatch.Elapsed.TotalSeconds)
+
+    if ($run.NonBuildMessage) {
+        Write-StderrLine "[ERROR] $($run.NonBuildMessage)"
+        exit 2
+    }
 
     if ($buildExitCode -ne 0) {
         Write-StderrLine "[ERROR] Build failed with exit code $buildExitCode after ${duration}s"

@@ -14,7 +14,7 @@ Native command line of `WebWorks.Automap.exe` (`Publish/Core/PublisherAppCLI.cs`
 
 The installer writes registry key `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<version>` (32-bit: under `WOW6432Node`) with `ExePath` (the **Administrator** exe), `Version` (`26.1.<build>`), and `Path`.
 
-`scripts/Find-AutomapInstallation.ps1 [-Version <v>] [-ShowBuild] [-Verbose]` prints the CLI path and exits 0, or exits 1 when nothing is found or an argument is invalid. It reads both registry views and changes each `ExePath` to `WebWorks.Automap.exe`. It takes the highest version whose CLI exists, preferring 64-bit on a tie. Only when no key has an `ExePath` does it scan `Program Files\WebWorks\ePublisher\<n.n>*\ePublisher AutoMap\` and `Program Files (x86)\...`. A key whose exe is missing is skipped, and the filesystem is not scanned. `-ShowBuild` adds `Build: <n>` for registry hits. The wrapper uses `-ExePath`, then `AUTOMAP_EXE_PATH`, then this script.
+`scripts/Find-AutomapInstallation.ps1 [-Version <v>] [-ShowBuild] [-Verbose]` prints the CLI path and exits 0, or exits 1 when nothing is found or an argument is invalid. It reads both registry views and changes each `ExePath` to `WebWorks.Automap.exe`. It takes the highest version whose CLI exists, preferring 64-bit on a tie, and skips a key whose exe is missing. When no key leads to an existing CLI, it scans `Program Files\WebWorks\ePublisher\<n.n>*\ePublisher AutoMap\` and `Program Files (x86)\...` the same way. `-ShowBuild` adds `Build: <n>` for registry hits. The wrapper uses `-ExePath`, then `AUTOMAP_EXE_PATH`, then this script.
 
 ## Input Files
 
@@ -23,9 +23,9 @@ The installer writes registry key `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<ve
 | `.wep`, `.wrp`, `.wrtp` | Builds every target, or only the `-t` targets |
 | `.waj` | Job: builds its `build="True"` targets, or only the `-t` targets ([job-file-guide.md](./job-file-guide.md)) |
 | `.wacj` | Composition job ([composition-jobs.md](./composition-jobs.md)). Chosen by extension. |
-| `.wxsp` | **Nothing**: the file passes the existence check, then is skipped, and the run exits 0. Build a `.waj` that names the Stationery. |
+| `.wxsp` | **Nothing**: the file passes the existence check, then is skipped, and the run exits 0. Build a `.waj` that names the Stationery. The wrapper refuses a `.wxsp` (exit 2). |
 
-Exactly one file argument. With none, or more than one, the CLI prints `No job or project file specified` to stderr and **exits 0**.
+Exactly one file argument. With none, or more than one, the CLI prints `No job or project file specified` to stderr and **exits 0**. The wrapper refuses a second file before launch and exits 2 when AutoMap prints this line.
 
 ## Option Syntax
 
@@ -35,7 +35,7 @@ Exactly one file argument. With none, or more than one, the CLI prints `No job o
 - A bare `--` makes every later argument a file argument.
 - `--help` or `-?` prints the option list; `--usage` prints a short form. There is no `-h`.
 - `--version` or `-v` (anywhere on the line, any case) prints `Major.Minor.Build`, for example `2025.1.4652`, and exits 0 (2025.1+).
-- **An unknown option stops parsing and leaves the exit code 0.** A long option prints `error:  unknown option specified (<opt>)` with usage; a short one (including any letter in a bundle such as `-cx`) prints `error:  unknown option '<c>' specified.` without usage. Arguments after it are ignored. If the file came after it, the run ends with `No job or project file specified` and still exits 0.
+- **An unknown option stops parsing and leaves the exit code 0.** A long option prints `error:  unknown option specified (<opt>)` with usage; a short one (including any letter in a bundle such as `-cx`) prints `error:  unknown option '<c>' specified.` without usage. Arguments after it are ignored. If the file came after it, the run ends with `No job or project file specified` and still exits 0. The wrapper exits 2 on either message.
 - An option missing its value prints `error:  option --<name> requires parameter '<p>'.  Exiting.` and exits -1. An empty `--target=` behaves the same way.
 
 ## Native Options

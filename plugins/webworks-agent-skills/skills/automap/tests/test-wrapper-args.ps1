@@ -2,11 +2,12 @@
 test-wrapper-args.ps1
 Integration tests for Invoke-Automap.ps1 argument handling: wrapper option
 parsing, pass-through fidelity, default flag injection, the explicit-target
-requirement, and exit codes.
+requirement, the refusal of AutoMap's exit-0 non-builds, and exit codes.
 
 Runs the wrapper as a child Windows PowerShell 5.1 process (the supported
 baseline) against a stub executable that records the arguments it receives,
-so no ePublisher installation is needed.
+so no ePublisher installation is needed. The stub replays AutoMap's stderr
+messages from STUB_STDERR.
 
 Usage: powershell -ExecutionPolicy Bypass -File test-wrapper-args.ps1
 Exit code: 0 if all assertions pass, 1 otherwise.
@@ -28,6 +29,9 @@ Set-Content -LiteralPath $stub -Encoding Ascii -Value @'
 if not defined STUB_EXIT set STUB_EXIT=0
 echo %* > "%STUB_OUT%"
 if defined STUB_STDOUT echo %STUB_STDOUT%
+if not defined STUB_STDERR goto done
+>&2 echo %STUB_STDERR%
+:done
 exit /b %STUB_EXIT%
 '@
 
@@ -39,6 +43,11 @@ Set-Content -LiteralPath $project -Encoding Ascii -Value @'
 $job = Join-Path $work 'sample.waj'
 Set-Content -LiteralPath $job -Encoding Ascii -Value @'
 <Job name="Sample Job"><Targets><Target name="Target A" build="True"/><Target name="Target B" build="False"/></Targets></Job>
+'@
+
+$stationery = Join-Path $work 'sample.wxsp'
+Set-Content -LiteralPath $stationery -Encoding Ascii -Value @'
+<Project><Formats><Format TargetName="Target A"/></Formats></Project>
 '@
 
 $composition = Join-Path $work 'sample.wacj'
@@ -229,12 +238,64 @@ $env:STUB_EXIT = '0'
 Assert 'workspace refused: exit 1' ($r.ExitCode -eq 1) $r.Output
 Assert 'workspace refused: reported with code' ($r.Output -match '\[ERROR\] Workspace command failed with exit code 1') $r.Output
 
+# 20. A Stationery (.wxsp) is refused before launch: AutoMap would skip it
+#     and exit 0. -NoDefaults does not waive the refusal.
+$r = Invoke-Wrapper @('-ExePath', $stub, '-NoDefaults', '--', $stationery)
+Assert 'wxsp: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'wxsp: explained' ($r.Output -match '\[ERROR\] AutoMap does not build a Stationery \(\.wxsp\)') $r.Output
+Assert 'wxsp: AutoMap not invoked' ($r.StubArgs -eq '') $r.StubArgs
+
+# 21. More than one file is refused before launch: AutoMap would print
+#     "No job or project file specified" and exit 0.
+$r = Invoke-Wrapper @('-ExePath', $stub, '--', '-t', 'Target A', $project, $job)
+Assert 'two files: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'two files: explained' ($r.Output -match '\[ERROR\] AutoMap runs one job or project file at a time; got 2') $r.Output
+Assert 'two files: AutoMap not invoked' ($r.StubArgs -eq '') $r.StubArgs
+
+# 22. AutoMap reports an unknown long option and exits 0: the wrapper
+#     relays the line and fails the run instead of reporting success.
+$env:STUB_STDERR = 'error:  unknown option specified (--all-targets)'
+$r = Invoke-Wrapper @('-ExePath', $stub, '--', '-t', 'Target A', '--all-targets', $project)
+Assert 'unknown long option: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'unknown long option: AutoMap line relayed' ($r.Output -match 'error:  unknown option specified \(--all-targets\)') $r.Output
+Assert 'unknown long option: explained' ($r.Output -match '\[ERROR\] AutoMap rejected an unknown option') $r.Output
+Assert 'unknown long option: no success line' (-not ($r.Output -match '\[SUCCESS\]')) $r.Output
+
+# 23. The short-option form, under -NoDefaults too.
+$env:STUB_STDERR = "error:  unknown option 'x' specified."
+$r = Invoke-Wrapper @('-ExePath', $stub, '-NoDefaults', '--', '-cx', $project)
+Assert 'unknown short option: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'unknown short option: explained' ($r.Output -match '\[ERROR\] AutoMap rejected an unknown option') $r.Output
+
+# 24. AutoMap finds no file (here an option took the file as its value)
+#     and exits 0.
+$env:STUB_STDERR = 'No job or project file specified'
+$r = Invoke-Wrapper @('-ExePath', $stub, '--', '-t', 'Target A', '-s', $project)
+Assert 'no file run: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'no file run: explained' ($r.Output -match '\[ERROR\] AutoMap found no job or project file to run') $r.Output
+Assert 'no file run: no success line' (-not ($r.Output -match '\[SUCCESS\]')) $r.Output
+
+# 25. A workspace command with an unknown option fails the same way.
+$env:STUB_STDERR = 'error:  unknown option specified (--bogus)'
+$r = Invoke-Wrapper @('-ExePath', $stub, '--', '--listworkspaces', '--bogus')
+Assert 'workspace unknown option: exit 2' ($r.ExitCode -eq 2) $r.Output
+Assert 'workspace unknown option: explained' ($r.Output -match '\[ERROR\] AutoMap rejected an unknown option') $r.Output
+
+# 26. Other stderr lines (AutoMap's own [ERROR] log lines) pass through and
+#     leave the result to the exit code.
+$env:STUB_STDERR = '[ERROR] Some document could not be read.'
+$r = Invoke-Wrapper @('-ExePath', $stub, '--', '-t', 'Target A', $project)
+Assert 'other stderr: relayed' ($r.Output -match '\[ERROR\] Some document could not be read\.') $r.Output
+Assert 'other stderr: exit code decides' (($r.ExitCode -eq 0) -and ($r.Output -match '\[SUCCESS\]')) $r.Output
+Remove-Item Env:\STUB_STDERR -ErrorAction SilentlyContinue
+
 # --- Results ---------------------------------------------------------------
 
 Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 Remove-Item Env:\STUB_OUT -ErrorAction SilentlyContinue
 Remove-Item Env:\STUB_EXIT -ErrorAction SilentlyContinue
 Remove-Item Env:\STUB_STDOUT -ErrorAction SilentlyContinue
+Remove-Item Env:\STUB_STDERR -ErrorAction SilentlyContinue
 
 Write-Output ''
 Write-Output "Results: $($script:Pass) passed, $($script:Fail) failed"
