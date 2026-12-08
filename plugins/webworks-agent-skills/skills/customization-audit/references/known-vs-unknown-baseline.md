@@ -1,78 +1,62 @@
 # Known vs. Unknown Baseline
 
-How the audit establishes its baseline, how confident it can be, and how to recover a baseline when the fork-point build is gone. Two **independent** axes govern this — detect both and report them up front.
+How the audit picks its baseline, how confident it can be, and how to recover a baseline when the fork-point version is gone. Report both axes before any findings.
 
-## Axis 1 — Project lock state (from `FormatVersion`)
+## Axis 1: Lock State
 
-`FormatVersion` records whether the project is pinned to *ePublisher's* version or **locked** to a specific base format.
+| `FormatVersion` | `lock` | Baseline the script uses | Upgrade behavior |
+|-----------------|--------|--------------------------|------------------|
+| `{Current}` (or absent) | `tracking` | `RuntimeVersion` | Builds with whichever installation runs it. An upgrade changes the format files under every override |
+| A version, e.g. `2025.1` | `locked` | That version | Builds with that version's side-by-side format library (current installation if it isn't installed). Upgrading means re-pointing `FormatVersion`, which `reconcile` does |
 
-| `FormatVersion` | Meaning | Upgrade behavior |
-|-----------------|---------|------------------|
-| `{Current}` (with e.g. `RuntimeVersion="2026.1"`) | Tracks ePublisher's own version | **Auto-upgrade-safe when no advanced customizations exist.** When customizations are present, this audit decides whether they carry forward safely. |
-| `2025.1` (a specific version) | **Locked** to that base format | **Will not auto-upgrade, even with zero customizations.** Upgrading means consciously re-pointing the project and re-validating. |
+`FormatVersion` semantics are in the epublisher skill (`references/file-resolver-guide.md` § Format Version).
 
-The effective **base format version** is `RuntimeVersion` when tracking, else the pinned `FormatVersion`. Report the lock state first — it determines whether "just upgrade it" is even on the table before customizations enter the picture.
+## Where Installed Versions Come From
 
-## Axis 2 — Reference-version availability
+Each version is a folder under the install root (`C:\Program Files\WebWorks\ePublisher\<version>\`); `discover` considers every folder named like a version. The full installation has `Formats\`, `Adapters\`, and `Helpers\`. Older format libraries hold only `Formats\`:
 
-A precise drift audit wants three inputs: `base-old` (the version the override was forked from), `base-new` (the upgrade target), and `mine` (the override).
+- The Designer and AutoMap installers also install the three previous releases' format libraries. 2026.1 installs 2023.1, 2024.1, and 2025.1 (`products/Express/ExpressInstaller/NSIS Installer/Include/paths-formats-legacy-shared.json` on the 2026.1 branch).
+- The separate **WebWorks ePublisher Legacy Formats** installer adds older versions, back to 9.2.2. Source: `files/webworks/Formats Archive/Formats Legacy/`.
 
-### Mode A — 3-way (the normal case)
+## Axis 2: Baseline Availability
 
-Upgrades usually run with **both** the current and upgrade-to format versions installed side by side, so all three inputs exist:
+`drift` needs `base-old` (the fork-point version), `base-new` (the upgrade version), and `mine` (the override).
 
-- `base-old → base-new` is **exactly** the upstream drift (positive and negative).
-- `base-old → mine` is **exactly** the customization (annotated or not).
+- **Mode A (3-way)**: both versions are installed. `base-old → base-new` is the upstream drift and `base-old → mine` is the customization, annotated or not. `drift` and `reconcile` run in this mode.
+- **Mode B (2-way)**: the fork-point version isn't installed, usually from an earlier upgrade that was never reconciled or a build no longer on disk. `enumerate` reports `Baseline: … NOT on disk -> Mode B`. Customizations and drift share the same hunks, so classification relies on the annotation test (`classification-heuristics.md`). Label results as inferred.
 
-Cleanly separable, precise, and the basis for a real 3-way merge. Use whenever both builds are available — this is what the `drift` command does with `--from-version` (default: the lock) and `--to-version`.
+A `tracking` project is usually Mode A. Lock state and baseline availability are independent.
 
-### Mode B — 2-way + inference (the exception)
+## Fork-Point Discovery (`discover`)
 
-Only `base-new` and `mine` exist; the fork-point base is gone. This does **not** happen on a clean upgrade — it signals either an **earlier upgrade that was never properly completed** or a **patched / early-release build** no longer installed. A 2-way diff conflates customizations and drift in the same hunks, so classification falls back to inference (see `classification-heuristics.md`): the annotation test, git history, code-shape heuristics, and embedded version strings.
+`discover` scores each forked text override against every installed version (line-level `difflib` similarity) and aggregates per format, weighted by override line count. The top version is the likely fork-point. Retired formats are marked `RETIRED` and skipped.
 
-In Mode B the audit must **label classifications as inferred, not proven**, and report reduced confidence.
+Fork-points are per format; overrides for different formats are often forked at different times.
 
-> `FormatVersion="{Current}"` does **not** imply Mode B. Lock state and baseline availability are independent — a `{Current}` project usually has its base on disk (Mode A). A project is only Mode B when its specific fork-point build is missing.
+| Confidence | Rule (margin = top score − runner-up; agreement = share of files whose best match is the top version) |
+|------------|------|
+| `low` | margin < 0.005 (plateau: the files barely changed across those versions), or neither condition below |
+| `high` | agreement ≥ 0.75 and margin ≥ 0.02 |
+| `medium` | agreement ≥ 0.5 or margin ≥ 0.01 |
 
-## Fork-point discovery (promoting Mode B → Mode A)
+Staleness against the lock:
 
-The `discover` command fingerprints each forked override against **every installed version** and, per format, finds the version that maximizes a size-weighted line-similarity — the most likely fork-point. This often recovers a usable `base-old` even in Mode B.
+- Fork-point equal to the lock: current.
+- Older: the overrides were never re-synced when the lock was bumped, by N installed releases. Pass `--from-version <fork-point>` to `drift` and `reconcile`; using the lock as the base counts the missed changes as customization and produces more conflicts.
+- Newer: usually heavy customization skewing the match; treat as indeterminate.
 
-### Per-format, not project-wide
+Within one version folder, discovery can't separate builds (an update build replaces the folder). That residual is real drift but isn't recoverable from disk.
 
-A project may span several formats forked at different times and evolving at different rates. A single project-wide fork-point is misleading; `discover` reports one per format. (In the worked customer case, `Shared` resolved to the current lock while `Reverb 2.0` resolved six releases older.)
+## Recovering a Baseline
 
-### Staleness depth
+In order of preference:
 
-For each non-retired format, `discover` compares the discovered fork-point against the project's lock:
+1. Install the fork-point version: the Legacy Formats installer for versions older than the three bundled ones.
+2. Take the pristine file from the project's version-control history.
+3. Run 2-way against the installed version and label the results inferred.
 
-- fork-point **== lock** → current.
-- fork-point **< lock** → the overrides derive from an older base than the lock claims, by *N releases* — they were never re-synced when the lock was bumped. This is hidden, unreconciled drift.
-- fork-point **> lock** → usually an artifact of heavy customization skewing the match; reported with a caveat.
+## Retired Formats
 
-### Confidence taxonomy
+`RETIRED_FORMATS` in the script lists WebWorks Help 5.0 and WebWorks Reverb (Reverb 1.x). `cleanup` recommends removing their override folders wholesale, `discover` and `drift` skip them, and `reconcile --apply` deletes them.
 
-| Confidence | When | How to read it |
-|------------|------|----------------|
-| **high** | Strong cross-file agreement and a clear score margin | Trust the fork-point |
-| **medium** | Partial agreement or a modest margin | Likely correct; corroborate |
-| **low** | Plateau (many versions match near-equally) or scattered votes | Indeterminate from fingerprinting alone; lean on the lock and companion files |
-
-A **plateau** (top candidates within a small epsilon) means the file barely changed across those versions — the fork-point is genuinely indeterminate from that file, not wrong. Heavy customization also pulls a single file's match older; the size-weighted cross-file aggregate is more robust than any one file's vote.
-
-### Same-family limit
-
-If the fork-point resolves to the same version family as the installed base (e.g. both `2026.1`), discovery cannot separate build-level differences within that family (a patched/early build shares the version folder). That residual is real drift but is not recoverable from disk — note it and rely on the per-file residual and the annotation test.
-
-## Recovering a true baseline
-
-Ranked best-to-worst:
-
-1. **Install the fork-point build.** If `discover` (or the pinned `FormatVersion`) names a version, install it (EOL installer if needed) for a true 3-way.
-2. **Recover from version control.** If the project is in git/SVN, the pristine fork-point file may be in history.
-3. **Accept the installed build as the sole baseline.** Run 2-way and rely on inference; label confidence accordingly.
-
-## Retired formats and EOL versions
-
-- **Retired formats** — WebWorks Help 5.0, WebWorks Reverb 1.x (and older help formats). Their overrides should be removed wholesale; computing drift for them is not useful. `discover` marks them and skips fork-point analysis; `cleanup` recommends wholesale removal. Users are often afraid to delete retired formats — help them move forward confidently.
-- **EOL format versions** — older than **2022.1** today; this moves to **2023.1** when 2026.1 ships. EOL versions are installable via the optional EOL installer for legacy/upgrade work, but encourage moving forward rather than staying on them.
+Both formats still ship with 2026.1, and the product doesn't mark them retired; the list reflects WebWorks' recommendation to move web help to WebWorks Reverb 2.0. Before applying a `retired-format` deletion, confirm with the user that the targets using that format are being dropped or migrated.

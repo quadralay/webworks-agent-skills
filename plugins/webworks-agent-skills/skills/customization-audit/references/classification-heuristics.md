@@ -1,84 +1,73 @@
 # Classification Heuristics
 
-How the audit decides what a given divergence *means*: intentional customization, positive drift, negative drift, cruft, or redundant. These heuristics are what make a 2-way audit useful and a 3-way audit precise.
+How `audit-overrides.py` matches an override to its installed counterpart and decides what a difference means.
 
-## The three customization signals
+## Override → Installed Counterpart
 
-A customization is recognized if **any** of these fire — authors rarely use all three, and many use none.
+The script scans every file under the project's `Formats\<scope>\` and `Targets\<TargetName>\` folders and skips `Formats\<FormatName>.base\`. A target folder takes its format from the project's `<Format TargetName= Name=>`. The counterpart is the first existing path below, in resolver order (`Publish/Core/Format/FormatLibraryInfo.cs`, `CreateUriMapper`; `<V>` = `<install-root>\<version>`):
 
-### 1. Annotation markers (comment-based)
+| Override (`<rel>` = path below the scope folder) | Counterpart probed |
+|----------|------------|
+| `Formats\<FormatName>\<rel>`, `Targets\<TargetName>\<rel>` | `<V>\Formats\<FormatName>\<rel>` |
+| `…\Shared\<rest>` under a format or target folder | `<V>\Formats\<FormatName>\Shared\<rest>`, then `<V>\Formats\Shared\<rest>` |
+| `…\Helpers\<rest>`, `…\Adapters\<rest>` under a format or target folder | `<V>\Formats\<FormatName>\<dir>\<rest>`, `<V>\Formats\<dir>\<rest>`, then `<V>\<dir>\<rest>` |
+| `Formats\Shared\<rel>` | `<V>\Formats\Shared\<rel>` |
+| `Formats\Helpers\<rel>`, `Formats\Adapters\<rel>` | `<V>\Helpers\<rel>`, `<V>\Adapters\<rel>` |
 
-A stable comment tag marks an intentional change: `EPUB####` (ticket), `WEBWORKS`, or a project/company code like `DICAD`. One grep per tag finds every deliberate deviation. Comments survive reflows and edits where structure does not, so this is the convention for non-SCSS files (ASP, XSL, XML).
+A counterpart that exists makes the override a **forked-copy** (it can drift; it gets diffed). Otherwise it is **net-new** (custom partial, asset, or cruft; it can't drift). Older version folders installed side by side hold only `Formats\`, so `Helpers\` and `Adapters\` overrides are net-new against them.
 
-- Configurable via `--annotation-pattern <regex>` (repeatable).
-- The **annotation test** is the primary disambiguator (below).
+`Formats\Shared\`, `Formats\Helpers\`, and `Formats\Adapters\` are resolver levels, not formats, so `cleanup` never reports them as orphans. Plugin folders (`Plugins\`) are not audited.
 
-### 2. Greppable variable prefix (identifier-based, SCSS)
+## Customization Signals
 
-SCSS achieves the same locatability without comments cluttering the cascade: custom variables share a project prefix — canonically `$theme_`, but often a company abbreviation (`$acme_`, `$webworks_`). A single grep for the prefix enumerates every custom variable.
+A difference counts as intentional when any of these fire:
 
-**The prefix is per-user and must be auto-detected, never hardcoded.** Standard Reverb variables (toolbar, menu, page, …) dominate any raw frequency count, so the prefix cannot be found by frequency. It is found by **set difference**: the variables present in the override but absent from the baseline *are* the customizations, and their dominant prefix is the project's convention.
+1. **Annotation marker** on the line: a regex from `--annotation-pattern` (default `\bEPUB\d+\b`, `\bWEBWORKS\b`). Add the project's own tag; the tagging convention is in the reverb2 skill (`references/customization-conventions.md`).
+2. **SCSS prefix**: custom variables are those defined in the override but not the baseline. Their most common prefix (text before the first `_`) is the project's convention. `--theme-prefix` declares an expected prefix; added variables outside it are reported as off-prefix.
+3. **Fork-point diff**: with no marker or prefix, diff against the version `discover` finds (`known-vs-unknown-baseline.md`). Whatever differs is the customization.
 
-- `--theme-prefix <name>` *declares* an expected prefix so custom variables falling outside it are flagged as "less greppable"; omit it to auto-detect.
-- A custom variable with no consistent prefix is a maintainability smell — recommend adopting the project prefix.
+**Annotation test** (decisive in Mode B, where a 2-way diff can't tell an addition from an upstream removal): annotated divergence is a customization; unannotated divergence is probable drift. Check git history before deciding.
 
-### 3. Fork-point fingerprinting (diff-based)
+## Drift Direction
 
-When neither marker nor prefix is present — the common real-world case — recover the fork-point baseline (`discover`) and diff the override against it. Whatever differs *is* the customization, regardless of annotation. This is the fallback that makes un-annotated overrides auditable, and the bridge from Mode B toward Mode A (see `known-vs-unknown-baseline.md`).
+Orientation: baseline (`base`) vs override (`mine`).
 
-## The annotation test
+| Finding | Lines | Meaning |
+|---------|-------|---------|
+| Positive drift | in `base`, not in `mine` | Upstream added something after the fork. `audit` flags it at 25+ such lines when they outnumber the added lines |
+| Negative drift | in `mine`, not in `base`, unannotated, referencing something `base` no longer defines | Code upstream removed |
+| Customization | in `mine`, not in `base`, annotated or under the project prefix | Intentional |
 
-> An **annotated** divergence is an intentional customization. An **unannotated** divergence is probable drift — in either direction — and warrants review.
+`audit`'s dangling-reference check collects every `wwpage:attribute-*="<value>"` in override `.asp`, `.html`, `.htm`, and `.xsl` files. A value that appears nowhere in the baseline (the override formats' folders plus `Formats\Shared\`) or in an override `.fti` is reported: `NEGATIVE DRIFT` when unannotated, `UNDEFINED CUSTOM` when annotated.
 
-This is decisive in Mode B, where a 2-way diff cannot otherwise tell "the override added this" (customization) from "the baseline removed this" (negative drift). Absence of a marker is the first clue it is drift, not intent. Corroborate with git blame and code shape.
+SCSS: a variable defined in the baseline file but not in the override is `BUILD-BREAK RISK`. A net-new partial (`_name.scss`) that no override `@import`s or `@use`s has no effect. For `_custom-skin.scss` and `_custom-webworks.scss` whose entry point (`skin.scss`, `webworks.scss`) isn't overridden, `audit` reports `INCOMPLETE TEMPLATE`.
 
-## Drift directions
+## 3-Way Verdicts (`drift`)
 
-Diff orientation: baseline (`base`) vs override (`mine`).
-
-| Signal | Lines | Likely meaning |
-|--------|-------|----------------|
-| **Positive drift** | present in `base`, absent from `mine` | Upstream added a fix/feature the override lacks (forked before it landed) |
-| **Negative drift** | present in `mine`, absent from `base`, **unannotated**, and references something `base` no longer defines | Obsolete code removed upstream but retained in the override |
-| **Customization** | present in `mine`, absent from `base`, **annotated** or under the project prefix | Intentional |
-
-A large baseline-only delta on a forked-copy is a **positive-drift suspect**; confirm with `discover` + a 3-way diff. A **dangling reference** — a `wwpage:attribute-*` binding (or class/template) the current baseline defines nowhere and the project did not define either — is the signature of **negative drift** when unannotated.
-
-## 3-way verdicts (the `drift` command)
-
-With `base-old`, `base-new`, and `mine`, each forked override gets a verdict by comparing the *regions* changed by the customization against the *regions* changed upstream:
+Inputs: `base-old` (`--from-version`), `base-new` (`--to-version`), `mine`. Changed line regions are compared:
 
 | Verdict | Condition |
 |---------|-----------|
-| `redundant` | No upstream change **and** no customization (identical to baseline) |
-| `in-sync` | No upstream change; customizations carry forward as-is |
-| `fast-forward` | No customization; baseline changed → adopt new baseline |
-| `auto-mergeable` | Customized and upstream-changed regions are **disjoint** |
-| `manual-merge` | Customized regions **overlap** upstream-changed regions |
+| `redundant` | No upstream change and no customization |
+| `in-sync` | No upstream change; customized |
+| `fast-forward` | Upstream changed; not customized |
+| `auto-mergeable` | Both changed, in disjoint regions |
+| `manual-merge` | A customized region overlaps an upstream change |
 
-## Removal heuristics (the `cleanup` command)
+An override whose counterpart is missing in `base-new` is listed as dropped upstream. Confirm it is still needed.
 
-Aggressive by design — migration step 1 is always a baseline commit/copy, so removals are recoverable.
+## Removal Rules (`cleanup`)
 
-### Retired formats and orphans
+| Category | Rule |
+|----------|------|
+| `retired-format` | Format folder, or target folder whose format, is in `RETIRED_FORMATS` (WebWorks Help 5.0, WebWorks Reverb). Whole folder. See `known-vs-unknown-baseline.md` § Retired Formats |
+| `orphan-target` | `Targets\<name>\` with no target of that name in the project |
+| `orphan-format` | `Formats\<name>\` used by no target (resolver levels excepted) |
+| `duplicate-backup` | Net-new file, unreferenced, whose name matches `CRUFT_NAME_PATTERNS` (`orig`, `_old`, `backup`, `copy`, `with_version`, `good_`, 4+ digits, `NG` prefix, …) or which is a decorated variant of a sibling (`Footer_orig.asp` → `Footer.asp`, `splash_2019.gif` → `splash.gif`). A sibling variant is high confidence; a name match alone is medium |
+| `redundant-override` | Forked-copy identical to its baseline after line-ending normalization |
 
-- **retired-format** — override belongs to a retired format (WebWorks Help 5.0, Reverb 1.x): remove wholesale, no drift analysis.
-- **orphan-target** — a `Targets/<name>/` override folder with no matching target in the project.
-- **orphan-format** — a `Formats/<name>/` override for a format no target uses (`Shared` excepted).
+A file is referenced, and never cruft, when its name appears in any override `.asp`, `.html`, `.htm`, `.xsl`, `.scss`, `.css`, or `.js`, in a SCSS `@import`/`@use`, or anywhere in the project file (logo and splash settings). Variant matching uses affix stripping and prefix-plus-separator, not substring, so `CompanyColorLogo.png` is not a variant of `logo.jpg`.
 
-### Cruft / duplicate-backup (two-gate)
+## Line Endings
 
-A net-new file is flagged **only when both** conditions hold:
-
-1. It **looks like a duplicate/backup** — either a backup/experiment filename (`orig`, `_old`, `_original`, `copy`, `_with_version`, `good_`, `blurry`, date-stamps, `NG`-prefixed) **or** a decorated variant of an existing override (affix-stripping then prefix match: `Footer_orig.asp` → `Footer.asp`, `good_sizes.scss` → `_sizes.scss`, `splash_2019.gif` → `splash.gif`).
-2. It is **not referenced** by any override or by project FormatSettings.
-
-The reference set includes filenames cited in override templates/styles, SCSS `@import` names, **and asset paths configured in the project file** (logo/splash settings live there, not in templates). This protects legitimate custom source — a custom `.js`/`.scss`/image referenced by an override is never cruft. Variant matching uses affix-stripping plus prefix-with-separator, *not* loose substring, so a distinct asset like `CompanyColorLogo.png` is not mistaken for `logo.jpg`.
-
-### Redundant overrides
-
-A forked-copy whose content is **identical to its baseline** (after CRLF normalization) does nothing but add maintenance noise — often a local patch since fixed upstream. Always recommend removal.
-
-## The CRLF gotcha
-
-Always normalize line endings (CRLF/CR → LF) before diffing, fingerprinting, or comparing. A CRLF override against an LF baseline otherwise reads as 100% changed and destroys every similarity and drift metric. The script normalizes on read; preserve this in any extension.
+The script normalizes CRLF/CR to LF before every diff, fingerprint, and merge. A raw diff of a CRLF override against an LF baseline reads as 100% changed. Keep the normalization in any extension.

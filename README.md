@@ -70,7 +70,7 @@ Claude: Guides you through SCSS variable overrides with proper cascade mappings
 | automap | Windows | ePublisher + AutoMap |
 | reverb2 | Windows | ePublisher + browser |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
-| customization-audit | Windows | ePublisher 2024.1+ (multiple installed versions enable 3-way) |
+| customization-audit | Windows | ePublisher (two installed format versions enable 3-way); git for `reconcile` |
 | humanizer | Any | Claude Code or Claude Desktop |
 
 ## Contributing
