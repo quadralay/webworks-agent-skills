@@ -83,16 +83,24 @@ Font symptoms:
 FOP writes all console logging to stderr, including `[INFO]`, so stderr
 content alone is not a failure signal.
 
-- **2026.1+**: on a successful run, lines matching `[WARN]`, `[ERROR]`,
+- **2026.1+**: when FOP exits 0, lines matching `[WARN]`, `[ERROR]`,
   `[FATAL]`, `SEVERE`, or `Exception` log as build Warnings and the rest as
-  Messages (EPUB2858). A non-zero FOP return code logs
-  `Apache FOP failed with exit code <n>. PDF file was not generated: <path>`
-  as a build error; a zero return code with no PDF logs
-  `Apache FOP completed but the PDF file was not created: <path>`
-  (EPUB2926). A failed run logs the full transcript at Warning.
+  Messages (EPUB2858). An exit 0 with no PDF logs the build error
+  `Apache FOP completed but the PDF file was not created: <path>` (EPUB2926).
+- **2026.2+ (pre-release)**: a failed FOP run logs the build error
+  `Apache FOP failed with exit code <n>. PDF file was not generated: <path>`,
+  including when FOP leaves a partial PDF behind, and logs the full
+  transcript at Warning (EPUB3113).
+- **2026.1 before 2026.2**: the FOP batch file always exits 0, so a FOP
+  failure is caught only when the PDF is missing. A partial PDF counts as
+  success; the only evidence is the `[ERROR]`/`SEVERE`/`Exception` Warnings.
 - **2025.1 and earlier**: a FOP failure is not an error. The build reports
   success with that result's PDF missing, and the whole stderr transcript
   logs as Warnings even on success, so `[INFO]` lines show up as warnings.
+
+A project that overrides `compile.xsl` keeps the pre-2026.2 behavior until
+its override ends the batch text with `exit /b %ERRORLEVEL%` in place of
+`exit errorlevel`, which cmd runs as `exit 0`.
 
 Find the **first** `[ERROR]`/`SEVERE`/`Exception` line; later ones are
 usually cascade.
