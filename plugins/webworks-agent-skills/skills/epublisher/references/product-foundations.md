@@ -29,7 +29,7 @@ Text that ePublisher writes into output ("Table of Contents", "Search", …) liv
 
 ## Terminology
 
-Use the product's words: *targets* (output targets) not "configurations", *Stationery* not "templates", *groups* not "collections". User-facing text (help topics, deliverables, UI or log wording) must use the user register (2026.1+), while internal docs may use the developer term:
+Use the product's words: *targets* (output targets) not "configurations", *Stationery* not "templates", *groups* not "collections". WebWorks writing convention: user-facing text (help topics, deliverables, UI or log wording) uses the user register, while internal docs may use the developer term:
 
 | Developer register | User register |
 |---|---|
