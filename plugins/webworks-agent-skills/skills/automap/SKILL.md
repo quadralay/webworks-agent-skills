@@ -15,6 +15,13 @@ description: >
 
 AutoMap is proprietary. Use this skill and the ePublisher source facts it cites, not general knowledge. Project-file structure (`.wep`/`.wrp`/`.wxsp`) belongs to the **epublisher** skill.
 
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
 ## Run Builds Through the Wrapper
 
 ```bash

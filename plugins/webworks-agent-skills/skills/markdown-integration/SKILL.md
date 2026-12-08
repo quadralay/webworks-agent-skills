@@ -23,6 +23,17 @@ What ePublisher's Markdown adapter (`Adapters/helper/markdown/`) does with Markd
 Unresolved variables, unset conditions, unknown styles, missing includes, and rejected comment commands all publish without a build error, so check before you build.
 </objective>
 
+<version_in_use>
+
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
+</version_in_use>
+
 <check_before_building>
 
 ## Check Before Building
