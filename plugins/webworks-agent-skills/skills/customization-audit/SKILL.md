@@ -17,6 +17,13 @@ description: >
 
 `enumerate`, `discover`, `audit`, `cleanup`, and `drift` only read. `reconcile` writes only with `--apply`, and backs up first (`references/reconcile-guide.md`). Before any `--apply`, ask the user to commit the project or copy its folder.
 
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
 ## Commands
 
 ```bash

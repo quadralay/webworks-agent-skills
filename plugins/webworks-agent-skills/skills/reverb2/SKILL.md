@@ -4,7 +4,7 @@ description: >
   AUTHORITATIVE REFERENCE for WebWorks Reverb 2.0 output. Use when testing
   Reverb output in browser, statically linting output for structural breakage
   (self-closed elements, manifest/parcel GroupID consistency), analyzing CSH
-  links, customizing SCSS themes (including the 2026.1 `custom.scss` layer),
+  links, customizing SCSS themes (including the `custom.scss` layer, 2026.1+),
   inspecting url_maps.xml, resolving stable `#/<id>` landmark URLs, generating
   test reports, or (2026.1+) inspecting federated/composed sites and their
   wwcomposition descriptors, the splash Groups Grid, or the Assistant avatar.
@@ -23,6 +23,13 @@ Reverb 2.0 is a proprietary WebWorks runtime, not a generic website: don't apply
 
 Diagnose runtime behavior from these files, not from the published output.
 
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
 ## Tasks
 
 | Task | Read |
@@ -35,7 +42,7 @@ Diagnose runtime behavior from these files, not from the published output.
 | Customize SCSS (colors, sizes, `custom.scss`, skins) | `workflows/scss-theming.md`, then `references/scss-architecture.md` |
 | Splash Groups Grid, Assistant avatar and load states (2026.1+) | `references/runtime-rendered-ui.md` |
 | Federated / composed sites (2026.1+) | `references/federation-architecture.md` |
-| Annotating non-SCSS overrides, `locales.xml` on upgrade, overrides that go inert on 2026.1 | `references/customization-conventions.md` |
+| Annotating non-SCSS overrides, `locales.xml` on upgrade, overrides that go inert (2026.1+) | `references/customization-conventions.md` |
 
 Related skills: **epublisher** (project files, file resolver, format settings), **automap** (rebuild after a change; `.wacj` composition jobs), **markdown-integration** (Markdown++ aliases and markers that feed `url_maps.xml`, landmarks, and search), **customization-audit** (reviewing overrides on upgrade).
 

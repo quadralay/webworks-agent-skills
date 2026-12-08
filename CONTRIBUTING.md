@@ -29,32 +29,52 @@ plugins/
             └── UPSTREAM.md        # Source URL, last sync SHA, port process
 ```
 
-## Version Markers and Pre-Release Annotations
+## Version Markers
 
-Skills track ePublisher **trunk** and serve users of every supported release
-(2024.1+), so content that needs a given release says so. Two kinds of marker:
+One `main` serves every supported ePublisher version (2024.1 and later), and
+customers on all of them install it. Content that is not true for all of them
+says so with a marker. Markers are permanent: a customer on an older version
+needs them after a newer version ships, so nothing is stripped at a release.
 
-- **Version marker** — permanent. Gates content on the installed release so an
-  agent doesn't offer a feature the user's install lacks.
-  - A wholly new reference opens with a blockquote banner:
-    `> **Applies to ePublisher <version> and later.**`
-  - A section or sentence inside an existing file carries `(<version>+)` or
-    `(new in <version>)`, e.g. `(2026.1+)`. A feature that arrived in a later
-    build of a release names the build: `(2026.1 build 4785+)`.
-  - The feature is listed under its `### ePublisher <version>` heading in the
-    epublisher skill's `references/version-compatibility.md`.
-- **Pre-release annotation** — temporary. Content for a feature that has landed
-  in trunk but not shipped also carries `pre-release` beside its version marker:
-  `(2027.1+, pre-release)`, or `(pre-release)` after the banner. It protects
-  users of the shipped release from functionality they don't have yet.
+- **Added**: `(<version>+)`, or `(<version>.<build>+)` for something that
+  arrived in a later build of a version. Examples: `(2026.1+)`,
+  `(2026.1.4788+)`.
+- **Ended**: `(through <version>)` or `(through <version>.<build>)`, naming
+  the last version or build the content is true for. Example:
+  `(through 2025.1)`.
+- **A wholly new reference file** opens with a banner in place of a marker on
+  every line: `> **Applies to ePublisher <version> and later.**`
+- **No marker** means true for every supported version.
+- **A build that has no number yet** is written `<version>.next`, as in
+  `(2026.1.next+)`. When the build is named, replace `next` with its number,
+  in the markers and in the index.
 
-**At GA:**
+Write no other form ("new in 2026.1", "before 2026.1", "2025.1 and earlier",
+"earlier versions", "2026.1 build 4785"), and no release status beside a
+marker ("pre-release").
 
-1. `grep -rn "pre-release" plugins/` (ignore the prose about the `<DeployTarget>`
-   / `deployTarget` "pre-release spelling", which describes a legacy element).
-2. Remove the `pre-release` annotations; keep the content and its version
-   markers. Version-compatibility entries stay.
-3. Bump the plugin version; note the release in the PR.
+**The index** is the epublisher skill's `references/version-compatibility.md`:
+a section per version, and a line per build that added something.
+
+- Every version or build that a marker names is listed there.
+- It is the only place that says whether a version or build is released. When
+  one is released, change its status there; the markers stay as they are.
+- Each ePublisher skill's SKILL.md opens with a "Version in Use" step that
+  sends the agent to the index before it answers. A new ePublisher skill gets
+  the same step.
+
+The repository is public, so content for a build that is not yet released can
+be read before the release. The marker controls what an agent tells a
+customer, so a pull request does not wait for the release.
+
+Verify before submitting a PR:
+
+```bash
+python scripts/check-version-markers.py
+```
+
+The checker fails on a marker that names a version or build the index does
+not list, and on a version gate written in another form.
 
 ## SKILL.md Authoring
 

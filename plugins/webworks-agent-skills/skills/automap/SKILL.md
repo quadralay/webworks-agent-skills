@@ -15,6 +15,13 @@ description: >
 
 AutoMap is proprietary. Use this skill and the ePublisher source facts it cites, not general knowledge. Project-file structure (`.wep`/`.wrp`/`.wxsp`) belongs to the **epublisher** skill.
 
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
 ## Run Builds Through the Wrapper
 
 ```bash
@@ -25,7 +32,7 @@ Use the wrapper's full path from this skill's base directory, and don't `cd` fir
 
 | Wrapper option (before `--`) | Effect |
 |------------------------------|--------|
-| `-NoDefaults` | Native behavior: no injected flags, no target requirement. Use for production runs and pre-2025.1 installs. |
+| `-NoDefaults` | Native behavior: no injected flags, no target requirement. Use for production runs, and for installs without `--skip-reports` (through 2024.1). |
 | `-AllTargets` | Waive only the target requirement (a `.waj` builds its `build="True"` targets; a project builds all of them) |
 | `-ExePath <path>` | AutoMap executable. Order: `-ExePath`, `AUTOMAP_EXE_PATH`, then `scripts/Find-AutomapInstallation.ps1`. A set override that doesn't exist exits 3. |
 | `-Help` (`-h`, `--help`, `-?`) | Usage |
@@ -33,7 +40,7 @@ Use the wrapper's full path from this skill's base directory, and don't `cd` fir
 Unless `-NoDefaults` is given, the wrapper:
 
 - adds `-n` unless the arguments have `-n`/`--nodeploy` or a deploy option (`-d`, `--deployfolder`, `-l`, `--cleandeploy`, `--deploysettings`, `--deployscope`, `--destination`, `--dryrun`);
-- adds `--skip-reports` (needs 2025.1+) unless it is already there;
+- adds `--skip-reports` (2025.1+) unless it is already there;
 - requires `-t`/`--target`, or `-AllTargets`. Without one it exits 2 and lists the file's targets.
 
 It prints the added flags on an `[INFO]` line. A `.wacj` always runs with native semantics. Workspace commands (`--addworkspace`, `--removeworkspace`, `--listworkspaces`) take no file, and the wrapper prints their output. `-c` (clean) is never added.
@@ -119,7 +126,7 @@ Related skills: **epublisher** (project files, target names, version gates in `r
 | Symptom | Check |
 |---------|-------|
 | Exit 3, `AutoMap installation not found` | `Find-AutomapInstallation.ps1 -Verbose`; registry `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<version>` (or `WOW6432Node`). Or pass `-ExePath`. |
-| `error:  unknown option specified (...)` or `error:  unknown option '<c>' specified.` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` needs 2025.1, so use `-NoDefaults`). AutoMap ignored everything after it; the wrapper exits 2. |
+| `error:  unknown option specified (...)` or `error:  unknown option '<c>' specified.` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` is 2025.1+, so use `-NoDefaults`). AutoMap ignored everything after it; the wrapper exits 2. |
 | `The target "<name>" was not found.` | List names with `parse-stationery.py`, or epublisher `scripts/parse-targets.py`. Comma lists aren't trimmed. |
 | `Target "<name>" is not defined by the job's stationery ...` | Resave the Stationery with that target, or rename or remove the job target |
 | No output next to the `.waj` | It's in the staging folder (see Results) |

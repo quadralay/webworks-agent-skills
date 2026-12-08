@@ -87,18 +87,18 @@ content alone is not a failure signal.
   `[FATAL]`, `SEVERE`, or `Exception` log as build Warnings and the rest as
   Messages (EPUB2858). An exit 0 with no PDF logs the build error
   `Apache FOP completed but the PDF file was not created: <path>` (EPUB2926).
-- **2026.2+ (pre-release)**: a failed FOP run logs the build error
+- **2026.1.next+**: a failed FOP run logs the build error
   `Apache FOP failed with exit code <n>. PDF file was not generated: <path>`,
   including when FOP leaves a partial PDF behind, and logs the full
   transcript at Warning (EPUB3113).
-- **2026.1 before 2026.2**: the FOP batch file always exits 0, so a FOP
+- **2026.1+, through 2026.1.4788**: the FOP batch file always exits 0, so a FOP
   failure is caught only when the PDF is missing. A partial PDF counts as
   success; the only evidence is the `[ERROR]`/`SEVERE`/`Exception` Warnings.
-- **2025.1 and earlier**: a FOP failure is not an error. The build reports
+- **Through 2025.1**: a FOP failure is not an error. The build reports
   success with that result's PDF missing, and the whole stderr transcript
   logs as Warnings even on success, so `[INFO]` lines show up as warnings.
 
-A project that overrides `compile.xsl` keeps the pre-2026.2 behavior until
+A project that overrides `compile.xsl` keeps the always-exit-0 behavior until
 its override ends the batch text with `exit /b %ERRORLEVEL%` in place of
 `exit errorlevel`, which cmd runs as `exit 0`.
 
@@ -141,6 +141,7 @@ generated it; never ship an edited `.fo`.
 Reasons: Java memory, extra FOP CLI options (PDF/A, accessibility), or
 pinning a FOP version around a rendering regression. Costs: the override
 freezes the FOP version, the invocation, and the log handling at the copy's
-release, so a pre-2026.1 copy also brings back the silent-failure behavior.
+release, so a copy from an older format (through 2025.1) also brings back
+the silent-failure behavior.
 Annotate with the ticket number, keep the delta minimal, re-base on every
 upgrade.

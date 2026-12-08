@@ -9,8 +9,8 @@ they work.
 blurry in print and at zoom.
 
 **Cause:** the Graphic style **Scale %** option (`scale`) resamples the
-bitmap at generation time: a 600x400 image at 20% ships as 120x80. On 2025.1
-and earlier, the `Frame-Markup-External-Graphic` template in `content.xsl`
+bitmap at generation time: a 600x400 image at 20% ships as 120x80.
+Through 2025.1, the `Frame-Markup-External-Graphic` template in `content.xsl`
 discards Width, Height, Content Width, and Content Height for raster images,
 so Scale % is the only sizing option that works.
 
@@ -35,7 +35,7 @@ Scale %. FOP scales the embedded full-resolution original at render time.
 - Per-image sizing from Markdown++: put `<!--style:SmallLogo-->` before the
   image and set the property on that graphic style (markdown-integration
   skill).
-- 2025.1 and earlier: Scale %, or a project-level `content.xsl` override
+- Through 2025.1: Scale %, or a project-level `content.xsl` override
   annotated with EPUB2923.
 
 ## Repeating Table Captions Across Page Breaks
@@ -66,7 +66,7 @@ that is not a route.
 - Guard against empty captions. A caption whose text is all conditioned out
   produces an empty `fo:table-cell`, FOP aborts with
   `"fo:table-cell" is missing child elements`, and that result's PDF is
-  not written (silently on 2025.1 and earlier). Render the caption into a
+  not written (silently through 2025.1). Render the caption into a
   variable first and emit the row only when the rendered content is
   non-empty. The same buffer-then-emit guard applies to any override that
   wraps generated content in FO structure.

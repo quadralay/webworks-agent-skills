@@ -22,6 +22,13 @@ description: >
 
 The ePublisher layer (page templates, pipeline, settings, FOP invocation) is proprietary: use this skill and the format source (`Formats/PDF - XSL-FO/`), not training data. Standard `fo:` semantics apply, but Apache FOP implements only a subset of XSL-FO, so check a feature against the bundled FOP version before building a fix on it.
 
+## Version in Use
+
+Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
+
+1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
+2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
+
 ## Format Identity
 
 Confirm the target's `<Format Name="...">` in the project file first:
@@ -66,9 +73,9 @@ Result Options group of the target's format settings:
 - **Pivot on the stitched `.fo`** in the target's Data directory (locate it through `files.info`; epublisher skill `references/publish-pipeline-guide.md`). A wrong `.fo` puts the cause upstream (styles, `content.xsl`, source); a correct `.fo` puts it on the FOP side (fonts, xconf, FO feature support). Reproduce with `references/fop-engine.md` § Manual Re-run.
 - **PDF missing from Output:**
   1. Check the three `generate-*-result` settings.
-  2. Search `Logs/<target>/generate.log` for `[ERROR]`, `SEVERE`, `Exception`; the first hit is the real failure. On 2025.1 and earlier a FOP failure does not fail the build (EPUB2926); before 2026.2 (pre-release) a failure that leaves a partial PDF does not either (EPUB3113, `references/fop-engine.md` § Reading FOP Output).
+  2. Search `Logs/<target>/generate.log` for `[ERROR]`, `SEVERE`, `Exception`; the first hit is the real failure. A FOP failure does not fail the build (through 2025.1, EPUB2926), and one that leaves a partial PDF does not either (through 2026.1.4788, EPUB3113; `references/fop-engine.md` § Reading FOP Output).
   3. 2026.1.4788+: a compiled PDF in Data but not in Output means the `links.xsl` write failed. generate.log has `PDF file could not be written: <path>`, typically because the PDF is open in another program.
-- **Links between PDFs:** before 4788 they named files that were never written and opened at page 1 (EPUB3087). On 4788+, match the viewer to `pdf-links-between-files`. The warning `Links to other PDF files do not work in <path>` means the xconf encrypts the PDF or compresses its objects, so `links.xsl` found no placeholders to restore.
+- **Links between PDFs:** the links name files that were never written, and open at page 1 (through 2026.1.4787, EPUB3087). On 2026.1.4788+, match the viewer to `pdf-links-between-files`. The warning `Links to other PDF files do not work in <path>` means the xconf encrypts the PDF or compresses its objects, so `links.xsl` found no placeholders to restore.
 - **FOP validation error:** usually an override emitting incomplete FO for an edge case (an empty `fo:table-cell` is the classic). Fix the emitting template, never the `.fo`.
 - **Blurry raster images, repeating table captions:** `references/solved-cases.md`.
 - **Wrong fonts or missing glyphs:** `references/fop-engine.md` § Configuration and Fonts.
@@ -94,7 +101,7 @@ XSLT 1.0 only.
 | Skill | Use for |
 |-------|---------|
 | **epublisher** | Project file, file resolver, format traits, pipeline and Data-directory model |
-| **automap** | CLI builds. PDF - XSL-FO cannot be a `.wacj` composition member. Before 2026.2 (pre-release) a green build can hide a FOP failure: on 2025.1 and earlier check that expected PDFs exist, and on 2026.1 check generate.log for FOP `[ERROR]`/`SEVERE` Warnings |
+| **automap** | CLI builds. PDF - XSL-FO cannot be a `.wacj` composition member. A green build can hide a FOP failure (through 2026.1.4788): check that expected PDFs exist (through 2025.1), or check generate.log for FOP `[ERROR]`/`SEVERE` Warnings (2026.1+) |
 | **customization-audit** | Drift in `content.xsl` / `compile.xsl` overrides on upgrade |
 | **markdown-integration** | Markdown++ sources feeding the target (per-image graphic styles, variables, conditions) |
 

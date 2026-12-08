@@ -60,7 +60,7 @@ Exactly one file argument. With none, or more than one, the CLI prints `No job o
 
 Destination resolution, deploy scope, S3, and dry-run behavior: [composition-jobs.md](./composition-jobs.md). How each option behaves on a `.wacj`: [composition-jobs.md](./composition-jobs.md#cli-options-on-a-wacj).
 
-## Workspace Commands (2026.1 build 4785+)
+## Workspace Commands (2026.1.4785+)
 
 ```text
 --addworkspace=<name> --workspacejobs=<dir> --workspacestaging=<dir> [--replaceworkspace]
@@ -112,7 +112,7 @@ The wrapper's own codes and how it maps native codes are in SKILL.md.
 ## Scheduling
 
 - **Job > Schedule Job** creates the Task Scheduler task `waj <job name>`. Its action runs the launcher, so the task survives upgrades. A task runs the CLI with no flags, so build behavior belongs in the job's `<Options>`.
-- **Last Run Result** is the CLI's exit code: `0x0`, `0x1` (errors; read the job log), `0x2` (aborted), and `0x41301` while running. Before 2026.1, a console stuck in text-selection mode could lose the code and block later runs under the single-instance policy. The fix is to press Esc or end the task.
+- **Last Run Result** is the CLI's exit code: `0x0`, `0x1` (errors; read the job log), `0x2` (aborted), and `0x41301` while running. A console stuck in text-selection mode can lose the code and block later runs under the single-instance policy (through 2025.1). The fix is to press Esc or end the task.
 - Tasks are named by job name, so same-named jobs in different workspaces share one task. **Run** repoints the task to the job being run: silently when the task has no triggers, after a warning when it does. The jobs list shows `The scheduled task 'waj <job name>' runs another job file: <path>`.
 - With x86 and x64 installs side by side, a task keeps the launcher path of the install that created it. The **Schedule...** dialog edits the task's actions. The job log's `Running ... version` line shows which install ran.
 - To schedule a project that has no job, schedule a script that calls the wrapper and exits with its exit code.

@@ -29,10 +29,10 @@ The installed strings and search settings are `Formats/Shared/common/locale/loca
 
 A locale in a `Transforms/locales.xml` override (matched by name, then language) replaces the installed locale; there is no per-element merge beyond the `<String>` fill-in, and a `<String>` whose name the installed file doesn't define is dropped. Before preserving a string that looks untranslated, check it was deliberate; it may be a gap from an earlier translation pass. No override means nothing to do.
 
-## Overrides that go inert on 2026.1
+## Overrides that go inert (2026.1+)
 
 | Override | What changed | Instead |
 |----------|--------------|---------|
 | `Pages/images/splash.png` | No template references it (EPUB2907); still resolves and copies, never renders | Override `Pages/Splash.asp`, or restyle the Groups Grid (`runtime-rendered-ui.md`) |
-| Pre-2026.1 `Pages/Splash.asp` | Has no `<nav id="splash_groups">`, so the Groups Grid never appears | Re-base on the current `Splash.asp`; `lint-output.py` flags it (`splash-groups-container`) |
+| `Pages/Splash.asp` copied from an older format (through 2025.1) | Has no `<nav id="splash_groups">`, so the Groups Grid never appears | Re-base on the current `Splash.asp`; `lint-output.py` flags it (`splash-groups-container`) |
 | Copied `skin.scss` / `webworks.scss` that only add an `@import "custom-*"` line | Still works; `custom.scss` needs no entry-point copy | Move the rules to `custom.scss` and delete the copies |

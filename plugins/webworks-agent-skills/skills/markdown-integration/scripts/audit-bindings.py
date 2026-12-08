@@ -16,11 +16,11 @@ including file, .md files only, recursive includes skipped.
 Findings (one line each, grouped by target):
     literal-variable    $name; has no value for the target, or Use Document
                         Value is on: it is published as the literal $name;
-    hyphen-variable     $name-with-hyphen; is not substituted before
-                        ePublisher 2027.1 (pre-release)
+    hyphen-variable     $name-with-hyphen; is not substituted (through
+                        ePublisher 2026.1)
     indented-variable   $name; on list content indented four or more spaces
                         (such as a list item's continuation paragraph) is
-                        not substituted before ePublisher 2027.1 (pre-release)
+                        not substituted (through ePublisher 2026.1)
     unset-condition     condition has no value for the target, or Use Document
                         Value is on: both <!--condition:x--> and
                         <!--condition:!x--> content is published

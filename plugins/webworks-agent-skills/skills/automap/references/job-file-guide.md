@@ -80,7 +80,7 @@ The first and third modes build in a staged project, not next to the `.waj`:
 | `<Target formatType>` | `Application` (default), `User`, or `Project`, **case-sensitive**. |
 | `<Target build>` | Default `True`, any case. Ignored when `-t` is given: then exactly the named targets build. |
 | `<Target cleanOutput>` | Default `False`. Cleans the **deploy destination** before deploying, like `-l`. No effect without a deployment. |
-| `<Target destination>` | Named destination; written only when set. The pre-release spelling `deployTarget` is still read (2026.1). Resolution: [composition-jobs.md](./composition-jobs.md#destinations). |
+| `<Target destination>` | Named destination; written only when set. The pre-release spelling `deployTarget` is still read (2026.1+). Resolution: [composition-jobs.md](./composition-jobs.md#destinations). |
 | `<Target deployScope>` (2026.1+) | `everything`, `groups`, or `shell`, any case. Overrides the Stationery target's scope; `--deployscope` overrides both. Absent or unrecognized keeps the Stationery's scope. |
 | `<DeploySettings>` (2026.1+) | Child of `<Job>`: inline destination definitions. See [composition-jobs.md](./composition-jobs.md#destinations). |
 
@@ -95,7 +95,7 @@ A target overrides only what it lists. Everything else keeps the Stationery's va
 - **`<Variable name value UseDocumentValue>`**: an omitted `UseDocumentValue` reads as `False`. **A variable the Stationery doesn't define is silently ignored.**
 - **`<Setting name value>`**: a Target Settings override. A name the Stationery lacks is added and works only if the format defines that setting. List names and defaults with `python scripts/parse-stationery.py <stationery>`.
 
-The 2026.1 Administrator saves only conditions, variables, and expression settings that were changed, and adds a Stationery target to the job only when its **Build** box is selected.
+The Administrator (2026.1+) saves only conditions, variables, and expression settings that were changed, and adds a Stationery target to the job only when its **Build** box is selected.
 
 ### Merge Settings (multivolume TOC)
 
@@ -169,7 +169,7 @@ Set `useAsStationery` to `true` only when `stationery` names a `.wep`/`.wrp`.
 
 | Message (excerpt) | Cause / fix |
 |-------------------|-------------|
-| `Target "<name>" is not defined by the job's stationery (<path>). Resave the stationery with this target, or remove or rename the job target, then run again.` | A `<Target name>` with no same-named Stationery target. Stops the build (2026.1+; earlier versions rebuilt the target silently with format defaults). A composition reports it for a member before any build, prefixed `Member '<name>': `. |
+| `Target "<name>" is not defined by the job's stationery (<path>). Resave the stationery with this target, or remove or rename the job target, then run again.` | A `<Target name>` with no same-named Stationery target. Stops the build (2026.1+). The target is rebuilt silently with format defaults (through 2025.1). A composition reports it for a member before any build, prefixed `Member '<name>': `. |
 | `Unable to create project at "<staged .wrp>".` | Stationery-based job: the origin is missing or unreadable (the next line gives the reason). |
 | `Unable to open project at "<path>".` | Project-in-place job: the `.wep`/`.wrp` is missing or unreadable. |
 | `The target "<name>" was not found.` | A `-t` name matches no job target (case is ignored). |
