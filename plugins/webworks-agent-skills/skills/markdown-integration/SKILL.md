@@ -23,16 +23,9 @@ What ePublisher's Markdown adapter (`Adapters/helper/markdown/`) does with Markd
 Unresolved variables, unset conditions, unknown styles, missing includes, and rejected comment commands all publish without a build error, so check before you build.
 </objective>
 
-<version_in_use>
-
 ## Version in Use
 
-Do this before answering. This skill serves every ePublisher version from 2024.1 on, and marks what only some of them have.
-
-1. Find the installed build and the project's Base Format Version (epublisher skill, `references/version-compatibility.md` § Find the Version in Use).
-2. Ignore content marked newer than that version: `(2026.1+)` needs that version, `(2026.1.4788+)` needs that build, and `(through 2025.1)` stopped being true after it. Content with no marker is true for every version. When the user asks for something their version lacks, say which version or build it needs.
-
-</version_in_use>
+Unmarked content is true for every ePublisher version from 2024.1 on. Before you answer from content with a version marker, such as `(2026.1+)`, `(2026.1.4788+)`, or `(through 2025.1)`, find the version in use and apply the marker as the epublisher skill's `references/version-compatibility.md` says.
 
 <check_before_building>
 
@@ -60,7 +53,7 @@ Do this before answering. This skill serves every ePublisher version from 2024.1
 
 ## Symptom, Cause, Fix
 
-- **Output shows the literal `$name;`.** The target passes no value: the variable is missing from the target's `<Variables>`, or its `UseDocumentValue` is `True`, the default for a scanned variable. Set a value in **Target > Variables**, which clears Use Document Value, or write `UseDocumentValue="False"` in the XML. Other causes: the adapter reads the line as an indented code block (see `references/integration-patterns.md`), or (through 2026.1) the name has a `-` (rename it with `_`) or the line is indented four or more spaces, as in a list item's continuation paragraph.
+- **Output shows the literal `$name;`.** The target passes no value: the variable is missing from the target's `<Variables>`, or its `UseDocumentValue` is `True`, the default for a scanned variable. Set a value in **Target > Variables**, which clears Use Document Value, or write `UseDocumentValue="False"` in the XML. Another cause: the adapter reads the line as an indented code block (see `references/integration-patterns.md`). Two more causes (through 2026.1): the name has a `-` (rename it with `_`), or the line is indented four or more spaces, as in a list item's continuation paragraph.
 - **Conditional content won't hide.** The condition is unset for the target: it's missing, left at **Use document value**, or spelled with different case. Unset conditions publish content for both the name and its negation. Set **Visible** or **Hidden** in **Target > Conditions**. The target's Boolean expression settings don't apply to Markdown++.
 - **A style doesn't render.** The Stationery has no rule for the exact name, including case, so the element keeps the adapter's defaults. Define the style in Style Designer, or style the element's class in Reverb CSS. A blank line between the tag and its element also detaches the tag (markdown-plus-plus attachment rule).
 - **A link to an included file renders as plain text, or opens raw Markdown from `baggage/`.** Link to the host document with the alias instead.

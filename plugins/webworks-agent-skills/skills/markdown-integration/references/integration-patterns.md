@@ -39,7 +39,8 @@ An AutoMap job's `<Target>` can replace listed variables for that build; see the
 - **Names with a hyphen** are substituted and listed by the scan (2027.1+): the adapter matches `$`, a letter, digit, or `_`, then any of those or `-`, then `;`. The adapter allows no `-` (through 2026.1), so `$product-name;` is neither substituted nor listed, although the Markdown++ name rule allows `-`. Use `_` for projects built with those versions.
 - **Not substituted:** text in code fences and one-line code spans, `\$name;` (published as `$name;`), and indented code blocks.
   - An indented code block is a line indented four or more columns past the column where its list item's text starts, or past the margin outside a list. A list item's continuation paragraph (`1. Step`, a blank line, then `    More text $name;`) is substituted, and a tab-indented code block is skipped (both 2027.1+).
-  - Every line indented four or more spaces is skipped, list continuations included, and tab-indented lines are substituted (through 2026.1).
+  - Every line indented four or more spaces is skipped, list continuations included (through 2026.1).
+  - Tab-indented lines are substituted (through 2026.1).
   - Known mismatches with the Markdown parser, all versions: `>     $name;` (indented code inside a blockquote) is substituted, and a top-level line indented four or more spaces is skipped even when it continues a paragraph or starts a bullet.
 - Names are case-sensitive.
 

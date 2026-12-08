@@ -75,7 +75,7 @@ The latest released version, and the one to recommend for an upgrade.
 
 **Formats:**
 
-- PDF - XSL-FO compiles with Apache FOP 2.11 (2022.1–2025.1 use FOP 2.8). A missing PDF is a build error, and only FOP's warning and error lines log as warnings. The build reports success without the PDF, and all FOP output is logged as warnings (through 2025.1). See the pdf-xslfo skill's `references/fop-engine.md`.
+- PDF - XSL-FO compiles with Apache FOP 2.11 (2022.1–2025.1 use FOP 2.8). A missing PDF is a build error, and only FOP's warning and error lines log as warnings. The build reports success without the PDF (through 2025.1). All FOP output is logged as warnings (through 2025.1). See the pdf-xslfo skill's `references/fop-engine.md`.
 - WebWorks Reverb 2.0 ships `Pages\sass\custom.scss` (see the reverb2 skill).
 
 **Input adapters:**
