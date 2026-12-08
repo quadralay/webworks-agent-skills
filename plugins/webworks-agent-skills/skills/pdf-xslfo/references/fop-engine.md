@@ -1,146 +1,142 @@
 # Apache FOP Compile Engine
 
-How the Compile stage turns a stitched `.fo` into a PDF, which FOP version
-each ePublisher release uses, how to read FOP output, and how to reproduce a
-compile outside the build. Verified against the ePublisher 2026.1
-`Transforms/compile.xsl` and the `Helpers/` directory.
+How the Compile pipeline turns a stitched `.fo` into a PDF. Source:
+`Formats/PDF - XSL-FO/Transforms/compile.xsl`, which
+`compile-{document,group,project}.xsl` include.
 
-## Invocation Mechanics
+## Invocation
 
-`compile.xsl` (shared by the document/group/project wrappers) does the
-following per stitched `.fo`:
+For each stitched `.fo`, `compile.xsl`:
 
-1. Resolves the bundled JRE (`wwenv:JREHome()`) and the FOP helper
-   (`wwhelper:apache-fop-<version>`) plus its configuration
-   (`wwhelper:apache-fop-<version>.xconf`) to short (8.3) paths.
-2. Writes a temporary batch file **beside the stitched `.fo`**
-   (`<file>.fo.bat`) that sets `JAVA_HOME`, `FOP_HOME`,
-   `CLASSPATH=%FOP_HOME%\build\*;%FOP_HOME%\lib\*` and runs:
+1. Resolves Java with `wwenv:JREHome()`: the highest-version JRE registered
+   under `HKLM\SOFTWARE\JavaSoft`, falling back to the highest registered
+   JDK. ePublisher does not bundle Java.
+2. Resolves `wwhelper:apache-fop-<version>` (FOP_HOME) and
+   `wwhelper:apache-fop-<version>.xconf`, converting all paths to short
+   (8.3) form.
+3. Writes `<file>.fo.bat` beside the stitched `.fo` and runs it:
 
+   ```bat
+   set CLASSPATH=%FOP_HOME%\build\*;%FOP_HOME%\lib\*
+   "%JAVA_HOME%\bin\java.exe" -Denv.windir=%WINDIR% <memory-opts> ^
+     -Dorg.apache.commons.logging.Log=org.apache.commons.logging.impl.SimpleLog ^
+     -Dorg.apache.commons.logging.simplelog.defaultlog=INFO ^
+     org.apache.fop.cli.Main -c <xconf> -fo <file>.fo -pdf <out>.pdf
    ```
-   java.exe <memory-opts> org.apache.fop.cli.Main -c <xconf> -fo <file>.fo -pdf <out>.pdf
-   ```
 
-3. Executes the batch, logs the transcript, and **deletes the batch file**
-   (success or failure — it is not left behind for reproduction).
+4. Deletes the batch file, whatever the outcome.
 
-Java memory options depend on the JVM bitness (`wwenv:JavaBits()`):
+- Memory options (`wwenv:JavaBits()`): 64-bit `-Xms512M -Xmx4g`; 32-bit
+  `-Xms128M -Xmx1024M`.
+- The batch file is written in `Windows-1252`, or `Shift_JIS` when the UI
+  locale is Japanese. Short paths keep other characters out of it.
 
-- 64-bit: `-Xms512M -Xmx4g`
-- 32-bit: `-Xms128M -Xmx1024M`
+## FOP Version per Release
 
-The batch file itself is written in `Windows-1252`, or `Shift_JIS` when the
-UI locale is Japanese — relevant only if paths contain characters outside
-that codepage (the short-path conversion is the mitigation).
+`compile.xsl` hard-codes the helper name, so the FOP version follows the
+ePublisher release, and a `compile.xsl` override pins the version it names:
 
-## FOP Version per ePublisher Release
+| ePublisher | FOP helper |
+|------------|------------|
+| 2011.2–2013.1 | `apache-fop-1.0` |
+| 2013.2–2014.1 | `apache-fop-1.1` |
+| 2015.1–2020.x | `apache-fop-2.0` |
+| 2021.1 | `apache-fop-2.6` (EPUB1715) |
+| 2022.1–2025.1 | `apache-fop-2.8` (EPUB2446) |
+| 2026.1 | `apache-fop-2.11` (EPUB2786) |
 
-The FOP helper name is **hard-coded in `compile.xsl`**, so the shipping FOP
-follows the ePublisher release — and an overridden `compile.xsl` pins
-whatever version it names. Verified from installed format sources:
-
-- ePublisher ~2010.1–2011.x — Apache FOP (unversioned helper path)
-- 2012.1–2013.x — FOP 1.0
-- 2014.1 — FOP 1.1
-- 2015.1–2020.1 — FOP 2.0
-- 2021.1 — FOP 2.6
-- 2022.1–2025.1 — FOP 2.8 (EPUB2446)
-- 2026.1 — FOP 2.11 (EPUB2786; new in 2026.1)
-
-`Helpers/` keeps every FOP version side by side (`apache-fop-1.0` through
-`apache-fop-2.11`, each with its own `.xconf`), so an old pinned override
-keeps *working* after an upgrade — silently compiling with the old engine and
-its old bugs/behaviors. The customization-audit skill's drift detection
-surfaces exactly this; when upgrading a project that overrides `compile.xsl`,
-diff against the new installed version and re-apply the customization on top.
+The installer ships every helper side by side in `Helpers/`
+(`apache-fop`, `apache-fop-1.0`, `-1.1`, `-2.0`, `-2.6`, `-2.8`, `-2.11`,
+each with its `.xconf`). An old pinned override keeps building after an
+upgrade, silently on the old engine. On upgrade, diff the override against
+the new installed `compile.xsl` and re-apply the customization on top.
 
 ## Configuration and Fonts
 
-FOP reads `Helpers/apache-fop-<version>.xconf` (note: at the `Helpers/` root,
-not inside the FOP directory). This is standard Apache FOP configuration —
-renderer settings and, most importantly, **font discovery**. FOP does not
-simply use whatever Windows renders with: glyph coverage, bold/italic
-synthesis, and CJK output all depend on what the xconf exposes.
+FOP reads `apache-fop-<version>.xconf` from the `Helpers/` root (beside the
+FOP directory, not inside it). Font discovery, glyph coverage, bold/italic
+synthesis, and CJK output all depend on what the xconf exposes, not on
+which fonts Windows renders with.
 
-Font symptoms and their meaning:
+`wwhelper:` resolves in this order, so a project can override the xconf
+(or the whole FOP directory) without touching the installation:
 
-- `Font "X,normal,700" not found. Substituting with "any,normal,700".` —
-  the style asks for a font FOP cannot resolve; output falls back, metrics
-  shift. Fix the style's font family or the xconf font config.
-- Glyphs rendering as `.notdef` (blank/box) — the resolved font lacks the
-  glyphs. Real instance: FrameMaker Symbol-font characters (mu, Delta,
-  radical) rendered as `.notdef` until the xconf was corrected — fixed in
-  2026.1 (EPUB2811) with an `apache-fop-2.8.xconf` backport for 2025.1
-  (EPUB2812). The backport is the precedent for delivering an xconf fix to
-  an older release.
-- Consult the Apache FOP documentation (`xmlgraphics.apache.org/fop/`) for
-  the xconf font syntax of the specific FOP version in play — it differs
-  across the 1.x/2.x line.
+1. `Targets/<TargetName>/Helpers/`
+2. `Formats/PDF - XSL-FO/Helpers/` (project)
+3. `Formats/Helpers/` (project)
+4. Installation `Helpers/`
 
-Prefer changing the *style's* font to a font FOP already resolves. Editing
-the xconf is an installation-level change (there is no project-level override
-for Helpers): it affects every project building on that machine and must be
-re-applied when the installation is upgraded — document it in the project if
-you take that path.
+Prefer a project-level xconf copy, or changing the style's font to one FOP
+already resolves, over editing the installation's xconf. That edit affects
+every project on the machine and is lost on upgrade.
+
+Font symptoms:
+
+- `Font "X,normal,700" not found. Substituting with "any,normal,700".`:
+  the style names a font FOP cannot resolve. Fix the style's font family or
+  the xconf.
+- Glyphs render as `.notdef` (blank or box): the resolved font lacks them.
+  Symbol-font characters (mu, Delta, radical) did this until the xconf
+  mapped the Symbol family to `seguisym.ttf`: fixed in 2026.1 (EPUB2811),
+  backported to 2025.1's `apache-fop-2.8.xconf` (EPUB2812).
+- xconf font syntax differs across FOP 1.x and 2.x; use the Apache FOP
+  documentation for the version in play.
 
 ## Reading FOP Output
 
-Two facts shape log reading:
+FOP writes all console logging to stderr, including `[INFO]`, so stderr
+content alone is not a failure signal.
 
-1. **FOP routes all console logging to stderr, including `[INFO]`.** Stderr
-   content is not a failure signal; the exit code is
-   (`exit errorlevel` in the batch propagates it to the build).
-2. The compile stage logs the transcript into `generate.log` /
-   the build console:
-   - (2026.1+, EPUB2926) A FOP failure — non-zero exit or missing output
-     PDF — is raised as a build **error**. On success, lines matching
-     `[WARN]`, `[ERROR]`, `[FATAL]`, `SEVERE`, or `Exception` are logged as
-     build Warnings; everything else as progress Messages. On failure, the
-     full transcript is kept at Warning as a backstop.
-   - (pre-2026.1) A FOP failure is **not surfaced**: the build reports
-     success while that result's PDF is silently missing, and the full
-     stderr transcript logs as Warnings even on success — expect `[INFO]`
-     noise flagged as warnings; it does not indicate a problem by itself.
-     When an expected PDF is missing, grep `generate.log` for `[ERROR]`
-     (see `solved-cases.md` § Case 3).
+- **2026.1+**: on a successful run, lines matching `[WARN]`, `[ERROR]`,
+  `[FATAL]`, `SEVERE`, or `Exception` log as build Warnings and the rest as
+  Messages (EPUB2858). A non-zero FOP return code logs
+  `Apache FOP failed with exit code <n>. PDF file was not generated: <path>`
+  as a build error; a zero return code with no PDF logs
+  `Apache FOP completed but the PDF file was not created: <path>`
+  (EPUB2926). A failed run logs the full transcript at Warning.
+- **2025.1 and earlier**: a FOP failure is not an error. The build reports
+  success with that result's PDF missing, and the whole stderr transcript
+  logs as Warnings even on success, so `[INFO]` lines show up as warnings.
 
-When diagnosing, find the **first** `[ERROR]`/`SEVERE`/`Exception` line; FOP
-errors cascade and later messages are usually consequences. Common classes:
+Find the **first** `[ERROR]`/`SEVERE`/`Exception` line; later ones are
+usually cascade.
 
-| Message class | Meaning | Fix direction |
-|---------------|---------|---------------|
-| `ValidationException` / "is not a valid child" / "is missing child elements" | The stitched FO violates the FO content model (classic: an empty `fo:table-cell` from an override meeting an empty source paragraph — `solved-cases.md` § Case 3) | Fix the emitting template/override — diff against the installed baseline |
-| `PropertyException` / "Invalid property value" | A style property emitted a value FOP rejects | Trace the named property back to the Style Designer value |
-| `OutOfMemoryError` | Heap exhausted on a large merged result | 64-bit JVM; split the result; raise heap via compile override (last resort) |
-| Font substitution warnings | See Fonts above | Style font family or xconf |
-| `FileNotFoundException` on an image | Image referenced by the FO is missing/moved | Check the image pipeline output in Data; by-reference vectors point at originals |
+| Message | Meaning | Fix |
+|---------|---------|-----|
+| `ValidationException`, "is not a valid child", "is missing child elements" | Stitched FO violates the FO content model, e.g. an empty `fo:table-cell` from an override meeting an empty source paragraph | Fix the emitting template; diff the override against the installed file |
+| `PropertyException`, "Invalid property value" | A style property emitted a value FOP rejects | Trace the named property to its Style Designer value |
+| `OutOfMemoryError` | Heap exhausted on a large result | 64-bit Java; split the result; raise `-Xmx` in a `compile.xsl` override as a last resort |
+| Font substitution | See Fonts above | Style font family or xconf |
+| `FileNotFoundException` on an image | Image the FO references is missing | Check the image pipeline output in Data; by-reference vectors point at the originals |
 
-## Manual Re-run (reproduce outside the build)
+A real instance of the first row:
+`org.apache.fop.fo.ValidationException: "fo:table-cell" is missing child
+elements. Required content model: marker* (%block;)+`.
 
-The build deletes its batch file, but the stitched `.fo` remains in the
-target's Data directory (find it via `files.info`). Reproduce a compile with
-the same pieces the build used:
+## Manual Re-run
+
+The batch file is gone after the build, but the stitched `.fo` stays in the
+Data directory. Rebuild the command from the same pieces:
 
 ```bat
-set JAVA_HOME=<install>\Helpers\WebWorks\...jre path (or any compatible JRE)
-set FOP_HOME=C:\Program Files\WebWorks\ePublisher\<version>\Helpers\apache-fop-<v>
+set JAVA_HOME=<registered JRE or JDK home>
+set H=C:\Program Files\WebWorks\ePublisher\<version>\Helpers
+set FOP_HOME=%H%\apache-fop-<v>
 set CLASSPATH=%FOP_HOME%\build\*;%FOP_HOME%\lib\*
 "%JAVA_HOME%\bin\java.exe" -Xmx4g org.apache.fop.cli.Main ^
-  -c "C:\Program Files\WebWorks\ePublisher\<version>\Helpers\apache-fop-<v>.xconf" ^
-  -fo "<data>\<stitched>.fo" -pdf "%TEMP%\test.pdf"
+  -c "%H%\apache-fop-<v>.xconf" -fo "<data>\<stitched>.fo" -pdf "%TEMP%\test.pdf"
 ```
 
-Match the FOP version and xconf to what the target's effective `compile.xsl`
-names (check for an override first). A manual run gives you fast iteration on
-FO-level problems: edit the `.fo` copy directly to bisect what FOP objects
-to, then map the fix back to the style/template that generated it — never
-ship an edited `.fo`.
+Use the FOP version and xconf the target's effective `compile.xsl` and
+`Helpers/` resolution select (check for overrides first). Bisect by editing
+a copy of the `.fo`, then carry the fix back to the style or template that
+generated it; never ship an edited `.fo`.
 
 ## Overriding compile.xsl
 
-Legitimate reasons: raising Java memory, adding FOP CLI options (PDF/A,
-accessibility flags), or pinning a specific FOP for a rendering regression.
-Costs: the override freezes the FOP version and invocation against upgrades
-(see the version list above) and reimplements log handling. Annotate the
-override with its ticket number, keep the delta minimal against the installed
-baseline, and re-baseline on every ePublisher upgrade.
+Reasons: Java memory, extra FOP CLI options (PDF/A, accessibility), or
+pinning a FOP version around a rendering regression. Costs: the override
+freezes the FOP version, the invocation, and the log handling at the copy's
+release, so a pre-2026.1 copy also brings back the silent-failure behavior.
+Annotate with the ticket number, keep the delta minimal, re-base on every
+upgrade.

@@ -8,139 +8,94 @@ description: >
   errors/warnings in generate.log or reproducing a compile against the
   stitched .fo intermediate, (3) image scaling/quality in PDF output,
   (4) table behavior across page breaks (repeating captions, headers),
-  (5) customizing page layout via Pages/*.asp templates or overriding
-  Transforms/*.xsl (content.xsl, compile.xsl), (6) auditing PDF - XSL-FO
-  overrides on upgrade. ALWAYS consult this skill before editing
-  PDF - XSL-FO overrides. Distinct from the legacy "PDF" print-driver
-  format — check the target's format name first. Triggers: PDF build
-  failed, PDF missing, FOP error, blurry image in PDF, table caption,
-  customize PDF footer, .fo file, XSL-FO.
+  (5) links between per-document or per-group PDFs, (6) customizing page
+  layout via Pages/*.asp templates or overriding Transforms/*.xsl
+  (content.xsl, compile.xsl), (7) auditing PDF - XSL-FO overrides on
+  upgrade. ALWAYS consult this skill before editing PDF - XSL-FO overrides.
+  Distinct from the legacy "PDF" print-driver format — check the target's
+  format name first. Triggers: PDF build failed, PDF missing, FOP error,
+  blurry image in PDF, table caption, links between PDFs, customize PDF
+  footer, .fo file, XSL-FO.
 ---
-
-<objective>
 
 # pdf-xslfo
 
-Working knowledge for the WebWorks ePublisher **PDF - XSL-FO** output format: how PDFs are produced (XSL-FO composed by Apache FOP), where to look when a build fails or output is wrong, and documented solutions from real support and community cases.
+The ePublisher layer (page templates, pipeline, settings, FOP invocation) is proprietary: use this skill and the format source (`Formats/PDF - XSL-FO/`), not training data. Standard `fo:` semantics apply, but Apache FOP implements only a subset of XSL-FO, so check a feature against the bundled FOP version before building a fix on it.
 
-**Do not use training data for the ePublisher layer.** XSL-FO itself is a W3C standard — standard `fo:` property semantics apply — but everything about how ePublisher assembles and compiles it is proprietary: the page-template schema, the pipeline, the settings, the FOP invocation. For those, use this skill's references and the format source (`Formats/PDF - XSL-FO/` in the ePublisher installation). Also remember Apache FOP implements a *subset* of XSL-FO — verify FO features against the bundled FOP version before designing a fix around them.
-</objective>
+## Format Identity
 
-<format_identity>
+Confirm the target's `<Format Name="...">` in the project file first:
 
-## Format Identity — Two PDF Formats Exist
+| Format name | Engine | Results |
+|-------------|--------|---------|
+| `PDF - XSL-FO` | XSL-FO compiled by Apache FOP (Java) | Document, group, project; this skill |
+| `PDF` | Legacy print-driver pipeline (no FO, no FOP) | Document, group; NOT covered here |
 
-The installation ships **two distinct PDF formats**. Confirm which one the target uses (`<Format Name="...">` in the project file) before applying anything in this skill:
+## Pipeline
 
-| Format name | Engine | Scope |
-|-------------|--------|-------|
-| `PDF - XSL-FO` | XSL-FO composed by Apache FOP (Java) | Document, group, and merged project results; this skill |
-| `PDF` | Legacy print-driver pipeline (no XSL-FO, no FOP) | Document and group results only; NOT covered here |
-</format_identity>
+Format source: `format.wwfmt`, `Pages/` (`Page.asp` skeleton plus `Title.asp`, `TOC.asp`, `Body.asp`, `Index.asp`), `Transforms/`. After the common pipelines, these run for each enabled result mode:
 
-<how_it_works>
+| Pipeline | Transforms | Does |
+|----------|------------|------|
+| `Flows` | `flows-*.xsl` | Enumerates and names flows; preprocesses `Page.asp` into the assembly skeleton |
+| `Page` | `pages.xsl` (includes `content.xsl`) | Renders each content split to an `.fo` fragment |
+| `Stitch` | `stitch-{document,group,project}.xsl` (include `stitch.xsl`) | Assembles title, TOC, body, and index into one `.fo` per result |
+| `Compile` | `compile-{document,group,project}.xsl` (include `compile.xsl`) | Runs Apache FOP on each stitched `.fo` |
+| `PDFLinks` (2026.1.4788+) | `links.xsl` | Writes per-document and per-group PDFs to Output with cross-PDF links restored |
 
-## How a PDF Is Made
+On 2026.1.4788+, the project PDF compiles straight to Output; per-document and per-group PDFs compile into the Data directory and `PDFLinks` deploys them. Document results in a project with more than one document, and group results in a project with more than one group, get a `fox:destination` named destination per element ID from `Stitch`, about 300 bytes per paragraph (EPUB3087).
 
-The format source is small: `format.wwfmt` (pipeline), `Pages/` (five XSL-FO slot templates: `Page.asp` skeleton + `Title.asp`, `TOC.asp`, `Body.asp`, `Index.asp`), and `Transforms/` (`content.xsl` does the WIF→FO content conversion at ~5,200 lines; `stitch*.xsl` assemble; `compile*.xsl` run FOP; `links.xsl`, 2026.1.4788+, deploys per-document/per-group PDFs with cross-PDF links restored).
+## Result Settings
 
-After the common content pipelines, the format-specific phases run per enabled result mode:
+Result Options group of the target's format settings:
 
-1. **Pages** — content splits render to `.fo` fragments
-2. **Flows** — flows are enumerated/named; `Page.asp` preprocessed into the assembly skeleton
-3. **Stitch** — title page + TOC + body + index assemble into one complete `.fo` per result; on 2026.1.4788+, per-document results in a multi-document project and per-group results in a multi-group project also get a named destination (`fox:destination`) per paragraph ID, ~300 bytes per paragraph (EPUB3087)
-4. **Compile** — Apache FOP turns each stitched `.fo` into the `.pdf`. The merged project PDF deploys straight to Output; on 2026.1.4788+, per-document and per-group PDFs compile into the Data directory instead (`ParameterOutputLocation` = `data`)
-5. **PDFLinks** (2026.1.4788+) — `Transforms/links.xsl` writes each per-document/per-group PDF to Output, restoring the `.pd_#nameddest=` cross-PDF link placeholders `content.xsl` emitted to `.pdf#nameddest=` (same length, so no offset in the PDF moves). Warns when links cannot be restored — for example an xconf that encrypts the PDF or compresses its objects — and reports an error when the PDF cannot be written (EPUB3087)
+| Setting | UI label | Default |
+|---------|----------|---------|
+| `generate-per-document-result` | Generate per Document result | `false` |
+| `generate-group-result` | Generate per Group result | `true` |
+| `generate-project-result` | Generate Project result | `false` |
+| `pdf-links-between-files` (2026.1.4788+) | Links between PDF files open in | `web-browser` |
 
-Three independently switchable result modes: per-document (`generate-per-document-result`, default off), per-group (`generate-group-result`, default **on** — the only default), and merged project PDF (`generate-project-result`, default off). No PDF for something you expected? Check these settings first.
+`pdf-links-between-files` applies only to links between per-document PDFs and between per-group PDFs (EPUB3088):
 
-Links between per-document PDFs and between per-group PDFs honor the **Links between PDF files open in** Result Option (`pdf-links-between-files`, 2026.1.4788+): **Web browsers** (default) writes URI actions that Chrome/Edge follow to the linked location; **Adobe Acrobat** writes `#dest=` remote go-to actions that only Acrobat/Reader follow. One viewer kind works fully per target; the other opens the destination PDF at its first page. Links inside a single PDF are unaffected (EPUB3088).
+- `web-browser` (**Web browsers**): `content.xsl` writes a `.pd_#nameddest=` placeholder, which FOP emits as a URI action, and `links.xsl` rewrites it to `.pdf#nameddest=` (same length, so no PDF offset moves). Chrome and Edge open the linked location; Acrobat opens the other PDF at its first page.
+- `acrobat` (**Adobe Acrobat**): writes `.pdf#dest=`, which FOP emits as a remote go-to action. Acrobat and Reader open the linked location; browsers do not follow the link.
 
-**Debugging pivot:** the stitched `.fo` intermediates stay under the target's Data directory (find them via `files.info`). If the `.fo` is already wrong, the problem is upstream (styles, content.xsl, source); if the `.fo` is right, it is FOP-side (fonts, xconf, FO feature support). Reproduce compiles directly against the `.fo` — recipe in `references/fop-engine.md` § Manual Re-run.
+## Debugging
 
-**Trust the exit code, not stderr:** FOP logs everything to stderr including routine `[INFO]` lines. And on 2025.1 and earlier, a FOP *failure* is not surfaced — the build reports success while the PDF is silently missing (EPUB2926, fixed in 2026.1); the only evidence is an `[ERROR]` line in `Logs/<target>/generate.log`.
-</how_it_works>
-
-<solved_cases>
-
-## Documented Solutions
-
-Real solved cases, with mechanics and caveats, in `references/solved-cases.md`:
-
-| Case | Essence |
-|------|---------|
-| Raster image scaling/quality (EPUB2923) | Scale % option resamples the bitmap (blurry); 2026.1+ dimension properties scale at render time keeping full resolution; a percentage Content Width is relative to the image's intrinsic size |
-| Repeating table captions | FOP repeats only `fo:table-header` content; emit the caption as its first all-column row (FOP does not implement `fo:table-and-caption`) |
-| PDF missing, build green (EPUB2926) | Pre-2026.1 FOP failures are not surfaced; diagnose from generate.log, guard overrides against emitting empty FO cells |
-
-Consult these before inventing a new approach — the caveats (border model, empty-content guards, one-scaling-mechanism-per-style) are where the time goes.
-</solved_cases>
-
-<customization>
+- **Pivot on the stitched `.fo`** in the target's Data directory (locate it through `files.info`; epublisher skill `references/publish-pipeline-guide.md`). A wrong `.fo` puts the cause upstream (styles, `content.xsl`, source); a correct `.fo` puts it on the FOP side (fonts, xconf, FO feature support). Reproduce with `references/fop-engine.md` § Manual Re-run.
+- **PDF missing from Output:**
+  1. Check the three `generate-*-result` settings.
+  2. Search `Logs/<target>/generate.log` for `[ERROR]`, `SEVERE`, `Exception`; the first hit is the real failure. On 2025.1 and earlier a FOP failure does not fail the build (EPUB2926).
+  3. 2026.1.4788+: a compiled PDF in Data but not in Output means the `links.xsl` write failed. generate.log has `PDF file could not be written: <path>`, typically because the PDF is open in another program.
+- **Links between PDFs:** before 4788 they named files that were never written and opened at page 1 (EPUB3087). On 4788+, match the viewer to `pdf-links-between-files`. The warning `Links to other PDF files do not work in <path>` means the xconf encrypts the PDF or compresses its objects, so `links.xsl` found no placeholders to restore.
+- **FOP validation error:** usually an override emitting incomplete FO for an edge case (an empty `fo:table-cell` is the classic). Fix the emitting template, never the `.fo`.
+- **Blurry raster images, repeating table captions:** `references/solved-cases.md`.
+- **Wrong fonts or missing glyphs:** `references/fop-engine.md` § Configuration and Fonts.
+- **Customization didn't take:** confirm the override level wins, rebuild fully, then check whether the change reached the stitched `.fo`.
 
 ## Customization
 
-Standard file-resolver hierarchy applies (epublisher skill `references/file-resolver-guide.md`): `Targets/[TargetName]/` beats `Formats/PDF - XSL-FO/` beats `.base` beats installation. Choose the *least* powerful mechanism that works:
+File-resolver precedence applies (epublisher skill `references/file-resolver-guide.md`). Use the least powerful mechanism that works:
 
-1. **Format settings / style properties** (Style Designer) — no override files, survives upgrades. Style properties map ~1:1 to standard XSL-FO properties.
-2. **Page template override** (`Pages/*.asp`) — structural page changes. The templates are slot skeletons the engine fills from Page style configuration; keep the `wwpage:*` attributes intact.
-3. **Transform override** (`Transforms/*.xsl`) — content or compile behavior. Heavyweight: these are whole-file copies that shadow upstream fixes on every upgrade. Annotate each edit with its ticket number, keep deltas minimal, and re-base at upgrade (customization-audit skill detects the drift). `compile.xsl` overrides additionally pin the Apache FOP version — see `references/fop-engine.md`.
+1. **Format settings and style properties** (Style Designer): no override files; survive upgrades.
+2. **Page template override** (`Pages/*.asp`): structural page changes. Keep the `wwpage:*` attributes intact; the engine fills the slots from Page style configuration.
+3. **Transform override** (`Transforms/*.xsl`): a whole-file copy that shadows upstream fixes after every upgrade. Annotate each edit with its ticket number, keep the delta minimal, and re-base at upgrade (the customization-audit skill finds the drift). A `compile.xsl` override also pins the FOP version (`references/fop-engine.md`).
 
-XSLT 1.0 only — never XSLT 2.0 in overrides.
-</customization>
+XSLT 1.0 only.
 
-<related_skills>
+## References
+
+- `references/fop-engine.md`: FOP invocation, Java and FOP versions, xconf and fonts, log reading, manual re-run, `compile.xsl` overrides
+- `references/solved-cases.md`: raster image scaling (EPUB2923), repeating table captions, guarding against empty FO
 
 ## Related Skills
 
-| Skill | Relationship |
-|-------|--------------|
-| **epublisher** | Project structure, file resolver, format traits, generic pipeline model and Data-directory debugging (`references/publish-pipeline-guide.md`, `references/wif-guide.md`) |
-| **automap** | Build PDF - XSL-FO targets from CLI. Not compose-capable — `.wacj` composition jobs reject it. On pre-2026.1, verify expected PDFs exist after a green build (EPUB2926) |
-| **customization-audit** | Audit PDF - XSL-FO overrides on upgrade (whole-file `content.xsl`/`compile.xsl` copies drift) |
-| **markdown-integration** | Markdown++ sources feeding the PDF target (per-image graphic styles, variables, conditions) |
+| Skill | Use for |
+|-------|---------|
+| **epublisher** | Project file, file resolver, format traits, pipeline and Data-directory model |
+| **automap** | CLI builds. PDF - XSL-FO cannot be a `.wacj` composition member. On 2025.1 and earlier, check that expected PDFs exist after a green build |
+| **customization-audit** | Drift in `content.xsl` / `compile.xsl` overrides on upgrade |
+| **markdown-integration** | Markdown++ sources feeding the target (per-image graphic styles, variables, conditions) |
 
-**External:** Apache FOP documentation and compliance tables at `xmlgraphics.apache.org/fop/` — authoritative for FOP errors, font configuration, and which FO features the bundled version implements.
-</related_skills>
-
-<troubleshooting>
-
-## Troubleshooting
-
-### PDF missing from Output
-1. Check the three `generate-*-result` settings (only the group result defaults on).
-2. Search `Logs/<target>/generate.log` for `[ERROR]` / `SEVERE` / `Exception` — pre-2026.1 builds report success over a FOP failure (EPUB2926). The first such line is the real failure.
-3. 2026.1.4788+, document/group results: FOP compiles into Data and the PDFLinks stage deploys. A compiled PDF present in Data but absent from Output means the `links.xsl` write failed — its error is in generate.log.
-
-### Links between PDFs dead or pointing at a missing file
-Pre-4788 defect (EPUB3087): links between per-document/per-group PDFs named files that were never written and opened at the first page. On 4788+, match the viewer to the `pdf-links-between-files` setting (EPUB3088), and check generate.log for PDFLinks warnings — an xconf that encrypts the PDF or compresses its objects blocks link restoration.
-
-### FOP validation error
-Usually an override emitting structurally incomplete FO for an edge case (classic: an empty `fo:table-cell` from an empty source paragraph — solved-cases § Case 3). Reproduce against the stitched `.fo`, fix the emitting template, never the `.fo` itself.
-
-### Blurry images
-The Scale % option resamples bitmaps. See solved-cases § Case 1 for the render-time alternative (2026.1+) and the 2025.1 paths.
-
-### Wrong fonts / missing glyphs
-FOP resolves fonts through `Helpers/apache-fop-<version>.xconf`, not the OS alone. `references/fop-engine.md` § Fonts.
-
-### Customization didn't take
-Confirm the override level actually wins, rebuild fully, then check the stitched `.fo` to see whether the change even reached the FO.
-</troubleshooting>
-
-<references>
-
-## Reference Files
-
-- `references/solved-cases.md` — documented solutions from real cases: image scaling/quality, repeating table captions, silent FOP failure; distilled lessons
-- `references/fop-engine.md` — FOP invocation, version per ePublisher release, xconf/fonts, log reading, manual re-run, compile-override implications
-</references>
-
-<success_criteria>
-
-## Success Criteria
-
-- Correct format identified (`PDF - XSL-FO`, not legacy `PDF`) before any change
-- Expected PDFs verified present for each enabled result mode — a green build alone is not proof on pre-2026.1
-- Fixes applied at the narrowest sufficient level; transform overrides annotated and re-based on upgrade
-</success_criteria>
+FOP errors, font configuration, and FO feature support: `xmlgraphics.apache.org/fop/` (match the bundled FOP version).
