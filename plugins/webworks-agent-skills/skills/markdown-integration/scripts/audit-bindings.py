@@ -16,9 +16,11 @@ including file, .md files only, recursive includes skipped.
 Findings (one line each, grouped by target):
     literal-variable    $name; has no value for the target, or Use Document
                         Value is on: it is published as the literal $name;
-    hyphen-variable     $name-with-hyphen; is never substituted by the adapter
-    indented-variable   $name; on a line indented four or more spaces (such
-                        as a list item's second paragraph) is never substituted
+    hyphen-variable     $name-with-hyphen; is not substituted before
+                        ePublisher 2027.1
+    indented-variable   $name; on list content indented four or more spaces
+                        (such as a list item's continuation paragraph) is
+                        not substituted before ePublisher 2027.1
     unset-condition     condition has no value for the target, or Use Document
                         Value is on: both <!--condition:x--> and
                         <!--condition:!x--> content is published
@@ -62,15 +64,17 @@ PROJECT_NS = 'urn:WebWorks-Publish-Project'
 # The adapter's own patterns (Adapters/helper/markdown/markdown/patterns.py,
 # variables.py). Includes, conditions, and links skip code fences and code
 # spans, which may run across lines; variables skip code fences, one-line code
-# spans, and every line indented four or more spaces.
+# spans, and indented code blocks (see code_blocks).
 CODE_FENCE = re.compile(r'^[ ]*```[\w\W]*?^[ ]*```', re.MULTILINE)
 CODE_SPAN = re.compile(r'`(?:[^`\n]|(?!(?:\n|\s){2,})\n)+?`')
 VARIABLE_CODE_SPAN = re.compile(r'`[^`\n\f\r]*`')
+LIST_BULLET = re.compile(r' *(?:[*+-]|\d+\.) +')
+# Before 2027.1, variables also skip every line indented four or more spaces.
 INDENTED_LINE = re.compile(r'^ {4,}.*$', re.MULTILINE)
 INCLUDE = re.compile(r'^[ ]{0,3}<!--[ ]*include[ ]*:[ ]*(.+?)[ ]*-->[ ]*$', re.MULTILINE)
 CONDITION = re.compile(r'<!--[ ]*condition[ ]*:[ ]*([\w ,!-]+)[ ]*-->')
-# The adapter substitutes [\w]+ names only; the Markdown++ name rule also allows '-'.
-VARIABLE = re.compile(r'(?<!\\)\$([A-Za-z_][\w-]*);')
+# The adapter substitutes \w[\w-]* names from 2027.1 and [\w]+ names before.
+VARIABLE = re.compile(r'(?<!\\)\$(\w[\w-]*);')
 LINK = re.compile(r'\]\(\s*<?([^)\s>]+)')
 LINK_DEFINITION = re.compile(r'^[ ]{0,3}\[[^\]]+\]:[ ]*<?(\S+?)>?(?:\s|$)', re.MULTILINE)
 URI_SCHEME = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*:')
@@ -108,11 +112,62 @@ def strip_code(text: str) -> str:
     return CODE_SPAN.sub('', CODE_FENCE.sub('', text))
 
 
+def item_indent(items: list, indent: int) -> int:
+    """Close the list items a line falls outside of; return its indent in the innermost one."""
+    for level, (bullet_indent, content_column) in enumerate(items):
+        if indent <= bullet_indent:
+            del items[level:]
+            break
+        indent = max(0, indent - content_column)
+    return indent
+
+
+def code_blocks(text: str) -> list[tuple[int, int]]:
+    """(start, end) of code fences and indented code blocks, as the 2027.1 adapter finds them.
+
+    An indented line is code when it sits four or more columns past the content
+    column of its list item, or past the margin outside a list.
+    """
+    fences = [(m.start(), m.end()) for m in CODE_FENCE.finditer(text)]
+    spans = []
+    items = []
+    pos = 0
+    while pos < len(text):
+        if fences and pos >= fences[0][0]:
+            fence_start, fence_end = fences.pop(0)
+            spans.append((fence_start, fence_end))
+            for line in text[fence_start:fence_end].expandtabs(4).split('\n'):
+                if line.strip(' '):
+                    item_indent(items, len(line) - len(line.lstrip(' ')))
+            pos = fence_end
+            continue
+        line_end = text.find('\n', pos)
+        if line_end == -1:
+            line_end = len(text)
+        line = text[pos:line_end].expandtabs(4)
+        content = line.lstrip(' ')
+        if content:
+            indent = item_indent(items, len(line) - len(content))
+            if indent >= 4:
+                spans.append((pos, line_end))
+            else:
+                bullet = LIST_BULLET.match(' ' * indent + content)
+                if bullet:
+                    items.append((indent, bullet.end()))
+        pos = line_end + 1
+    return spans
+
+
 def variable_text(text: str) -> tuple[str, str]:
-    """Split text into what the adapter substitutes and the indented lines it skips."""
-    text = VARIABLE_CODE_SPAN.sub('', CODE_FENCE.sub('', text))
-    indented = '\n'.join(INDENTED_LINE.findall(text))
-    return INDENTED_LINE.sub('', text), indented
+    """Split text into what the adapter substitutes and the indented lines only 2027.1 substitutes."""
+    prose = []
+    pos = 0
+    for start, end in code_blocks(text):
+        prose.append(text[pos:start])
+        pos = end
+    prose.append(text[pos:])
+    text = VARIABLE_CODE_SPAN.sub('', '\n'.join(prose))
+    return text, '\n'.join(INDENTED_LINE.findall(text))
 
 
 def tag(element: ET.Element) -> str:
@@ -259,7 +314,6 @@ def audit(targets: dict, scan: Scan, document_keys: set) -> dict:
             where = sorted(scan.variables[variable])
             if '-' in variable:
                 findings.append({'kind': 'hyphen-variable', 'name': variable, 'files': where})
-                continue
             setting = values['variables'].get(variable)
             if setting is None or setting['use_document_value']:
                 findings.append({'kind': 'literal-variable', 'name': variable, 'files': where})

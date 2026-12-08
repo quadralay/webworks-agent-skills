@@ -1,8 +1,14 @@
 # Version Compatibility
 
-Check the user's ePublisher version before recommending anything listed here. Two ways to find it: the installation folder name (`scripts/resolve-version-root.py`) or the project's `RuntimeVersion`, which is the version that last saved it. Never suggest these features to users on 2025.1 or earlier.
+Check the user's ePublisher version before recommending anything listed here. Two ways to find it: the installation folder name (`scripts/resolve-version-root.py`) or the project's `RuntimeVersion`, which is the version that last saved it. Never suggest a feature to users on a version earlier than the one it's listed under.
 
 ## Features by Version
+
+### ePublisher 2027.1
+
+**Input adapters:**
+
+- Markdown adapter: variable names may contain `-` (`$product-name;`), and a list item's indented continuation paragraph is substituted; tab-indented code blocks are no longer substituted (see the markdown-integration skill's `references/integration-patterns.md`)
 
 ### ePublisher 2026.1
 
