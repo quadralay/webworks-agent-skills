@@ -16,7 +16,9 @@ py -3 scripts/audit-overrides.py reconcile --project "C:\proj\my.wep" --to-versi
 
 | Finding | Action |
 |---------|--------|
-| `retired-format`, `orphan-target`, `orphan-format` | Delete the folder (confirm `retired-format` first: SKILL.md § Rules) |
+| `retired-format`, no target uses the format | Delete the folder |
+| `retired-format`, a target still uses the format | Keep the folder and list it under `KEEP` (`keptRetired` in JSON); `--include-retired` deletes it (SKILL.md § Rules) |
+| `orphan-target`, `orphan-format` | Delete the folder |
 | `duplicate-backup` | Delete the file |
 | `redundant` / `redundant-override` | Delete the override |
 | `fast-forward` | Delete the override so it resolves to the new version |
@@ -25,7 +27,7 @@ py -3 scripts/audit-overrides.py reconcile --project "C:\proj\my.wep" --to-versi
 | `manual-merge`, or a merge `git` reports as conflicting | Conflict artifacts |
 | Project is `locked` | Set `FormatVersion` to `--to-version` |
 
-Files inside a folder being deleted, and overrides in retired formats, are skipped. `--skip-removals` (skips the delete rows, including `redundant`; `fast-forward` drops still run), `--skip-merge`, and `--skip-lock-bump` turn categories off.
+Files inside a folder being deleted, and overrides in retired formats, are skipped. `--skip-removals` (skips the delete rows, including `redundant`; `fast-forward` drops still run), `--skip-merge`, and `--skip-lock-bump` turn categories off. `--include-retired` turns on deleting retired-format folders that targets still use.
 
 ## Merge
 
