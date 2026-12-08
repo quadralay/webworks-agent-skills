@@ -1,401 +1,127 @@
 # Reverb 2.0 SCSS Architecture
 
-## Theming Layers
+Sources: `Formats/WebWorks Reverb 2.0/Pages/sass/`, `Pages/*.asp`, `Transforms/sass.xsl`. Where an override file must live and which level wins: epublisher skill, `references/file-resolver-guide.md`.
 
-Reverb 2.0 CSS customization uses independent layers, each with its own entry point and scope:
+## Compilation
 
-| Layer | Entry Point | Scope | Override File |
-|-------|-------------|-------|---------------|
-| **1. Variable overrides** | `skin.scss` / `webworks.scss` / `custom.scss` | Change values used by existing rules | `_colors.scss`, `_sizes.scss`, `_fonts.scss`, `_icons.scss`, `_borders.scss` |
-| **2. Custom selectors** *(2026.1+)* | `custom.scss` — ships pre-wired, compiled to `css/custom.css` and linked **last** on every page | Any selector, any page type, chrome and content alike | `custom.scss` (replace the stock file) |
-| **2a. Skin CSS** *(pre-2026.1 convention)* | `skin.scss` | Chrome: toolbar, TOC, navigation, breadcrumbs, popups | `_custom-skin.scss` (user-created) |
-| **2b. Content page CSS** *(pre-2026.1 convention)* | `webworks.scss` | Content: fonts, links, tables, mini-TOC, code blocks | `_custom-webworks.scss` (user-created) |
+`Transforms/sass.xsl` compiles every non-partial `Pages/sass/*.scss` separately to `css/<name>.css`. A variable defined in one entry point is not visible in another; each imports its own copy of the partials.
 
-**Layer 1** is the safest — you only change variable values, never selectors or rules.
-**Layer 2** gives full CSS control but requires understanding Reverb's DOM structure. On 2026.1+ prefer `custom.scss`; layers 2a/2b remain supported and are the only option on earlier builds — see [The `custom.scss` Layer](#the-customscss-layer) for how the two relate.
+| Entry point | Styles |
+|-------------|--------|
+| `skin.scss` | Chrome: toolbar, menu/TOC, breadcrumbs, popups (`#popup_div`), splash Groups Grid base rules |
+| `webworks.scss` | Content page base: body, links, mini-TOC, Related Topics, search highlight, Groups Grid responsive rules |
+| `connect.scss` | Shell (`index.html`) layout, Assistant panel |
+| `custom.scss` (2026.1+) | Nothing by default; the user layer |
+| `search.scss`, `social.scss`, `print.scss`, `menu_initial_open.scss`, `menu_initial_closed.scss` | Their page or menu state |
 
-## Recommended Setup for New Projects: No Skin
+`skin.scss` and `custom.scss` import all six partials; `webworks.scss`, `connect.scss`, and `search.scss` import the other five (`_borders` pulls in `_functions`); the rest import fewer or none. Table, list, and paragraph styling for topics comes from the Stationery's styles (`document.css`, `catalog.css`), not from these sheets.
 
-For a **new** project, leave the *Skin* target setting unset and customize the Reverb 2.0 format directly. This is the recommended starting point — not just a `.weplugin` migration endpoint.
+Extra files (for example a `_custom-skin.scss` partial) are compiled in only from `Targets/<Target>/Pages/sass/` and `Formats/WebWorks Reverb 2.0/Pages/sass/`; `sass.xsl` does not scan `.base` or skin plugins for files the format doesn't ship.
 
-Do **not** start from a packaged skin (a `.weplugin` selected via the *Skin* target setting). Packaged skins are deprecated (see [.weplugin Migration](#weplugin-migration) below) and insert an extra indirection layer between your overrides and the output. Customizing the unskinned format keeps every customization greppable and on the file-resolver fall-through path, which is far easier to audit and upgrade.
+## Stylesheet order per page
 
-Customize the unskinned format using the layers above:
+All `rel="StyleSheet"`, `media="all"` unless noted. Each page links `font-awesome/css/all.min.css` first.
 
-- **Layer 1 — variable overrides** with the `$theme_` convention (`_colors.scss`, `_sizes.scss`, …)
-- **Layer 2 — `custom.scss`** for structural CSS of any kind (2026.1+)
-- **Layers 2a/2b — `_custom-skin.scss` / `_custom-webworks.scss`** for structural chrome and content-page CSS on pre-2026.1 builds, or when a rule must sit at a specific cascade depth
+| Template | Published as | Order after Font Awesome |
+|----------|--------------|--------------------------|
+| `Connect.asp` | `index.html` (setting `connect-entry`) | `connect`, `skin`, `menu_initial_open` or `menu_initial_closed`, `custom` |
+| `Page.asp` | topic pages | `catalog`*, `webworks`, `skin`, `social`, `document`*, `print` (`media="print"`), `custom` |
+| `Splash.asp` | `splash.html` | `webworks`, `skin`, `social`, `print` (print), `custom` |
+| `NotFound.asp` | `not-found.html` | same as Splash |
+| `Popup.asp` | popups | `catalog`*, `webworks`, `document`*, `custom` |
+| `Search.asp` | `search.html` | `search`, `skin`, `custom` |
 
-Apply these at the **Formats** level (`Formats/WebWorks Reverb 2.0/Pages/sass/`) to affect all targets, or at the **Targets** level (`Targets/[Target]/Pages/sass/`) for a single target — see [File Resolver Integration](#file-resolver-integration) below for the full override priority.
+\* only when the target generates it.
 
-## Compilation Model
+`custom.css` is last everywhere, so an equal-specificity rule in `custom.scss` beats every stock sheet on every page type, including `@media print` rules over `print.css`. Popups don't load `skin.css`; Connect and Search don't load `webworks.css`.
 
-Reverb compiles independent SCSS entry points during publishing. The three that matter for customization:
+## Customization layers
 
-```
-skin.scss          → skin.css      (toolbar, TOC, navigation chrome)
-webworks.scss      → webworks.css  (content page inside iframe)
-custom.scss        → custom.css    (user layer; linked LAST on every page)  [2026.1+]
-```
+| Layer | File | Setup | Reaches |
+|-------|------|-------|---------|
+| 1. Variable values | Copy of `_colors.scss`, `_sizes.scss`, `_fonts.scss`, `_icons.scss`, `_borders.scss` | Copy the partial, edit values | Every rule that uses the variable |
+| 2. `custom.scss` (2026.1+, EPUB2908) | Copy of `custom.scss` | Copy the stock file, add rules below its `@import` block | Every page type, last in the cascade |
+| 2a/2b. `_custom-skin.scss` / `_custom-webworks.scss` (convention, any version) | New partials | Copy `skin.scss` / `webworks.scss`, create the partial, append `@import "custom-skin";` / `@import "custom-webworks";` | Only pages that link that sheet |
 
-These are separate stylesheets loaded by different parts of the Reverb runtime. Variables defined in one are **not visible** to the other — each imports its own copy of the partials. (`connect.scss`, `search.scss`, `social.scss`, `print.scss`, and the `menu_initial_*.scss` pair compile the same way; they are rarely customization targets.)
+- Prefer layer 1, then `custom.scss` on 2026.1+. No `Pages/sass/custom.scss` in the installed format means a pre-2026.1 build: use 2a/2b.
+- The stock `custom.scss` is comments plus `@import` of `functions`, `colors`, `fonts`, `icons`, `sizes`, `borders`, and emits no CSS. A project copy replaces it entirely: keep the `@import` block, or every variable reference in your rules breaks.
+- `custom.css` loads after both `webworks.css` and `skin.css`, so a bare `a { }` there also restyles toolbar links. Scope chrome rules with `.ww_skin_*` classes.
+- The 2a/2b split exists because `webworks.css` loads before `skin.css`: content rules go in `_custom-webworks.scss`, chrome rules in `_custom-skin.scss`. The installed entry points have no import hook, so on each upgrade replace the copied `skin.scss` / `webworks.scss` with the new installed version and re-append the `@import` line.
+- Don't invent a third custom partial name.
 
-## The `custom.scss` Layer
+## Partials
 
-> **New in ePublisher 2026.1** (EPUB2908). Earlier builds have no `custom.scss`
-> and no `css/custom.css` link — use `_custom-skin.scss` / `_custom-webworks.scss`
-> there.
+| Partial | Holds |
+|---------|-------|
+| `_colors.scss` | ~276 variables: 6 `$neo_*`, 6 `$_layout_color_*`, component colors |
+| `_sizes.scss` | ~150: dimensions, padding, spacing (no font sizes) |
+| `_fonts.scss` | ~105: font families, weights, and font sizes |
+| `_icons.scss` | ~48: Font Awesome codepoints |
+| `_borders.scss` | ~370: border widths, styles, colors, radii |
+| `_functions.scss` | 4 functions: `lighten-all`, `darken-all`, `negative-margin`, `indentation-amount-value` |
 
-The format ships a stock `Pages/sass/custom.scss`. It compiles to
-`css/custom.css`, which **every** page template links as its **last**
-stylesheet:
+Groups Grid and Assistant avatar variables (`$splash_groups_*`, `$assistant_avatar_*`): `runtime-rendered-ui.md`.
 
-| Template | Published as | Sheets linked before `custom.css` |
-|----------|--------------|-----------------------------------|
-| `Connect.asp` | `index.html` | `connect.css`, `skin.css`, `menu_initial_open/closed.css` |
-| `Page.asp` | topic pages | `webworks.css`, `skin.css`, `social.css`, `catalog.css`, `document.css`, `print.css` |
-| `Splash.asp` | `splash.html` | `webworks.css`, `skin.css`, `social.css`, `print.css` |
-| `NotFound.asp` | `not-found.html` | `webworks.css`, `skin.css`, `social.css`, `print.css` |
-| `Popup.asp` | popups | `webworks.css`, `catalog.css`, `document.css` |
-| `Search.asp` | `search.html` | `search.css`, `skin.css` |
+## Color cascade
 
-(All six also link `font-awesome/css/all.min.css` first.)
+`$neo_*` presets → `$_layout_color_1`…`_6` → component variables. Overriding a slot changes every component wired to it; overriding a component variable changes one thing.
 
-Last position is the whole point: a rule in `custom.scss` wins every
-**equal-specificity** cascade contest against the stock sheets, on every page
-type including popups. Print rules belong here too, inside `@media print`
-blocks — `custom.css` is `media="all"` and is linked *after* the `media="print"`
-`print.css`, so an equal-specificity `@media print` rule in `custom.scss` wins.
+| Slot | Preset | Feeds (base format `_colors.scss`) |
+|------|--------|------------------------------------|
+| `$_layout_color_1` | `$neo_main_color` | Toolbar and tab backgrounds, links, back-to-top, Assistant primary |
+| `$_layout_color_2` | `$neo_main_text_color` | Toolbar text and icons, menu text, page and search plain text |
+| `$_layout_color_3` | `$neo_secondary_color` | Menu and mini-TOC backgrounds, header and footer text |
+| `$_layout_color_4` | `$neo_secondary_text_color` | Breadcrumb text, mini-TOC hover text, lightbox close, no-JavaScript text |
+| `$_layout_color_5` | `$neo_tertiary_color` | Header, footer, and breadcrumb backgrounds; popup borders |
+| `$_layout_color_6` | `$neo_page_color` | Page, popup, and search backgrounds |
 
-### What the stock file contains
+Packaged skins rewire this: they define slots up to `$_layout_color_12`, use their own preset names, and wire components differently (`$toolbar_background_color` is slot 7 in Classic and Corporate, 5 in Metro, 1 in Social). Read the `_colors.scss` that actually resolves before overriding a slot.
 
-Comments plus the variable-partial imports, and nothing else:
+## Variable naming convention
 
-```scss
-@import "functions";
-@import "colors";
-@import "fonts";
-@import "icons";
-@import "sizes";
-@import "borders";
-```
+A WebWorks convention, not a product rule. It keeps customizations findable on upgrade (`customization-audit` detects the prefix).
 
-Those imports emit no CSS on their own, so the compiled `custom.css` contributes
-**no rules** by default. Their job is to make every skin variable — including
-project overrides of the partials, which flow through the same resolver —
-usable inside your custom rules (`$link_default_color`, `$theme_primary`, …).
-
-> **The stock file carries no component design.** It is an empty seam. The
-> 2026.1 splash Groups Grid design, for example, lives in `skin.scss` and
-> `webworks.scss`, **not** here — so overriding `custom.scss` does not take
-> ownership of it. Keep the `@import` block when you replace the file, though;
-> dropping it breaks every variable reference in your own rules.
-
-### How to customize
-
-Copy `custom.scss` into the project at either level and edit the copy. It
-**replaces** the stock file entirely — there is no merge:
-
-```
-[Project]/Targets/[Target]/Pages/sass/custom.scss    ← single target
-[Project]/Formats/WebWorks Reverb 2.0/Pages/sass/custom.scss  ← all targets
-```
-
-No entry point to copy, no `@import` hook to add, and nothing to re-apply at
-upgrade time — the link is already in every shipped template.
-
-### Relationship to `_custom-skin.scss` / `_custom-webworks.scss`
-
-The older pair still works and is not deprecated. The difference is mechanical:
-
-| | `custom.scss` (2026.1+) | `_custom-skin.scss` / `_custom-webworks.scss` |
-|---|---|---|
-| Setup | Copy one file. Already linked. | Copy `skin.scss` and/or `webworks.scss`, create the partial, add `@import "custom-skin";` / `@import "custom-webworks";` |
-| Upgrade cost | None — no entry point is overridden | Re-apply the `@import` line to each new installed entry point |
-| Cascade position | After **both** `skin.css` and `webworks.css`, on every page type | Inside whichever sheet imports it |
-| Reaches popups, search, splash, not-found | Yes | Only where that sheet is linked (`skin.css` is not linked by `Popup.asp`) |
-
-Use `custom.scss` by default on 2026.1+. Reach for the older pair when:
-
-- the project targets a pre-2026.1 build, or already has the partials wired
-  (leave them; they keep working alongside `custom.scss`), or
-- a rule **must not** outrank the other sheet. The two-partial split exists
-  because `webworks.css` loads before `skin.css`: a bare `a { }` content rule
-  placed in `_custom-skin.scss` would outrank toolbar link colors. `custom.css`
-  loads after both, so the same bare rule in `custom.scss` reaches chrome links
-  too. One file means one cascade depth — **scope your selectors** (`.ww_skin_*`
-  for chrome, content-page selectors for content) instead of relying on sheet
-  order to do it for you.
-
-Do **not** invent a third partial name (`_custom.scss`, `_project.scss`).
-Between `custom.scss` and the well-known `_custom-skin.scss` /
-`_custom-webworks.scss` pair, the next customizer already has two places to
-look; a third hides the rules.
-
-### Key guardrail
-
-The installed `skin.scss` and `webworks.scss` do **not** ship with custom import hooks. To use layer 2a or 2b, you must:
-
-1. Copy the relevant entry point (`skin.scss` and/or `webworks.scss`) to your project
-2. Create your custom partial (`_custom-skin.scss` or `_custom-webworks.scss`)
-3. Add the `@import` line to the copied entry point
-
-`custom.scss` (2026.1+) has no equivalent step — its link ships in every page template.
-
-### Why Two Custom Partials, Not One
-
-Reverb 2.0 loads `webworks.css` before `skin.css` in the page template. Putting content-page overrides (a bare `a { }` link rule, paragraph styling) in `_custom-skin.scss` would elevate their specificity in the cascade and override skin chrome styles like toolbar button link colors. Splitting custom rules along the same boundary as the installed `webworks.scss` / `skin.scss` keeps custom rules at the same cascade depth as the rules they intend to override.
-
-| File | Scope |
-|---|---|
-| `_custom-webworks.scss` | Content page overrides — custom fonts, link styling, paragraph/list formatting |
-| `_custom-skin.scss` | Skin chrome overrides — toolbar, TOC, navigation, breadcrumbs, lightbox, print styles |
-
-**Upgrade workflow:** When upgrading the format, replace `skin.scss` and `webworks.scss` with the new installed versions and re-append the `@import` line for the corresponding custom partial. The `_custom-*.scss` partials need no changes. Moving those rules into `custom.scss` on 2026.1+ retires this step entirely — at the cost of the cascade-depth separation described above.
-
-## SCSS Partials Inventory
-
-Six partials control all variable-driven styling:
-
-| Partial | Variables | Controls |
-|---------|-----------|----------|
-| `_colors.scss` | 300+ | All colors — neo presets, layout slots, component colors |
-| `_sizes.scss` | 120+ | Dimensions, spacing, padding, font sizes |
-| `_fonts.scss` | 69 | Font families, weights, styles per component |
-| `_icons.scss` | 44 | Font Awesome icon codepoints for UI elements |
-| `_borders.scss` | 150+ | Border widths, styles, colors, radii |
-| `_functions.scss` | 4 | Helper functions (color manipulation) |
-
-All partials live in `Pages/sass/` within the format directory structure. The stock `custom.scss` imports all six, so every variable and helper below is available in your custom rules.
-
-2026.1 adds the `$splash_groups_*` family across `_sizes.scss`, `_colors.scss`, `_borders.scss`, and `_fonts.scss` for the splash Groups Grid — inventoried in `runtime-rendered-ui.md` § "Splash Groups Grid".
-
-## Color Cascade
-
-The color system uses a three-tier cascade:
-
-```
-Tier 1: Neo presets (6 variables)
-   ↓ map to
-Tier 2: Layout slots ($_layout_color_1 through $_layout_color_6)
-   ↓ cascade to
-Tier 3: Component variables (300+ specific UI element colors)
-```
-
-### Tier 1 — Neo Presets
-
-Quick-theming entry point. Changing these 6 variables propagates to all UI elements:
+- Define each brand value once, at the top of the copied partial, with one project prefix: `$theme_` by default, or a short project tag (`$acme_`). Use the same tag in non-SCSS annotations (`customization-conventions.md`).
+- Assign slots and component variables from the prefixed variables, never from another slot, a `$neo_*` preset, or another component variable.
+- Don't invent component variables the format doesn't define (there is no `$link_hover_color`; links have `$link_default_color`, `$link_visited_color`, `$link_active_color`). Pass the prefixed variable straight into `darken()` / `lighten()`.
 
 ```scss
-$neo_main_color           // Primary — toolbar, buttons, links
-$neo_main_text_color      // Text on primary backgrounds
-$neo_secondary_color      // Sidebar background
-$neo_secondary_text_color // Text on dark backgrounds
-$neo_tertiary_color       // Header/footer background
-$neo_page_color           // Page background
-```
+$theme_primary:      #0052CC;
+$theme_on_primary:   #FFFFFF;
+$theme_secondary:    #F4F5F7;
+$theme_on_secondary: #172B4D;
+$theme_tertiary:     #253858;
+$theme_page:         #FAFBFC;
+$theme_accent:       #0088CC;
 
-### Tier 2 — Layout Slots
-
-Internal intermediaries. Neo values map to these, which then feed component variables:
-
-```scss
-$_layout_color_1  ← $neo_main_color
-$_layout_color_2  ← $neo_main_text_color
-$_layout_color_3  ← $neo_secondary_color
-$_layout_color_4  ← $neo_secondary_text_color
-$_layout_color_5  ← $neo_tertiary_color
-$_layout_color_6  ← $neo_page_color
-```
-
-### Tier 3 — Component Variables
-
-Individual UI element colors derived from layout slots. Examples:
-
-```scss
-$toolbar_background_color:  $_layout_color_1;
-$toolbar_text_color:        $_layout_color_2;
-$menu_background_color:     $_layout_color_3;
-$footer_background_color:    $_layout_color_5;
-```
-
-> **Slot varies by configuration.** The layout slot wired to a given component variable is **not** universal — it can differ between configurations. For example, `$toolbar_background_color` is `$_layout_color_1` in the base Reverb 2.0 format, but under a packaged skin it may be wired to a different slot. Before overriding, verify the slot→property mapping in the actual `_colors.scss` you are editing rather than assuming the base-format mapping holds.
-
-Override at any tier. Tier 2 (layout slots) is the recommended entry point for the `$theme_` convention — it bypasses neo entirely, providing a more direct cascade with fewer indirection layers. Neo presets exist as a quick-theming convenience but are not needed when using named `$theme_*` variables.
-
-## `$theme_` Naming Convention
-
-When adding custom variables to override files, use the `$theme_` prefix with MD3-inspired naming:
-
-### Why `$theme_`
-
-- **Greppable:** `grep 'theme_'` finds every project customization across all partials
-- **No collisions:** Avoids Reverb internal prefixes (`$neo_`, `$_layout_color_`, `$ww_skin_`)
-- **Self-documenting:** Signals "this is a project-level theming decision"
-
-### Strict Rules for Prefixed Variables
-
-The prefix is only useful as an upgrade audit tool if every customization actually references it. Three rules keep the convention honest:
-
-- **Always reference the prefixed variable, never an intermediate.** When overriding a component variable, reference `$theme_*` (or `$<project>_*`) directly. Do not reference `$_layout_color_2` or `$neo_main_text_color` in the override — those are intermediaries that obscure intent and break grep-ability.
-- **Do not introduce new auxiliary variables.** If a Reverb component variable like `$link_hover_color` doesn't exist, do not invent one. Reference the prefixed variable directly at the override site. Assigning a Reverb-defined component variable like `$menu_background_color` to a prefixed variable *is* correct — what's forbidden is introducing *new* names that aren't part of Reverb's variable schema.
-- **Define brand colors once, at the top of the file.** Every prefixed variable has a single definition; component variables reference it.
-
-```scss
-// Correct
-$toolbar_background_color:     $theme_primary_text;
-$toolbar_tab_background_color: darken($theme_primary_text, 10%);
-
-// Incorrect — references intermediate variable, not grep-able
-$toolbar_background_color: $_layout_color_2;
-
-// Incorrect — introduces new auxiliary variable (`$my_hover_color` is not in Reverb's schema)
-$my_hover_color: $theme_accent;
-
-// Incorrect — references another component variable as intermediate
-$toolbar_tab_background_color: darken($toolbar_tabs_container_background_color, 10%);
-```
-
-### Project-Specific Prefix Variant
-
-When a project is a customer engagement or part of a consultant portfolio, replace `$theme_` with a project-identifying prefix (for example, `$dicad_`, `$qs_`). The grep pattern then doubles as project identification across multiple projects:
-
-```scss
-$dicad_primary_brand_color: #00407A;
-$dicad_primary_text_color:  #FFFFFF;
-
-$_layout_color_1: $dicad_primary_brand_color;
-$_layout_color_2: $dicad_primary_text_color;
-```
-
-The Strict Rules above apply identically — only the prefix string changes. Choose one prefix per project and use it consistently across `_colors.scss`, `_sizes.scss`, and any other partials in the override.
-
-For non-SCSS files that also need to be locatable by project (`locales.xml`, ASP templates), see `customization-conventions.md`.
-
-### Standard Tokens
-
-The six core tokens map directly to layout color slots, bypassing the neo layer:
-
-| Variable | Role | Cascade target |
-|----------|------|----------------|
-| `$theme_primary` | Brand primary color | `$_layout_color_1` |
-| `$theme_on_primary` | Text/icons on primary | `$_layout_color_2` |
-| `$theme_surface_nav` | Sidebar/TOC background | `$_layout_color_3` |
-| `$theme_on_surface_nav` | Text on sidebar | `$_layout_color_4` |
-| `$theme_surface_footer` | Header/footer background | `$_layout_color_5` |
-| `$theme_surface` | Page background | `$_layout_color_6` |
-
-The `on_` prefix denotes the contrast color for text/icons placed on that surface — a pattern borrowed from Material Design 3.
-
-### Extending Beyond the Six Core Tokens
-
-Create additional `$theme_*` variables for any color need beyond the six layout slots. This ensures **every intentional color value has a greppable name**, which is critical for upgrade traceability:
-
-```scss
-// Additional brand colors beyond the 6 layout slots (values are project-specific)
-$theme_accent:           #0088CC;   // Highlight color for links, buttons
-$theme_surface_menu:     #E8EEF2;   // Sidebar distinct from content
-$theme_surface_content:  #f4f7fa;   // Content area background
-```
-
-These map directly to component variables rather than layout slots:
-
-```scss
-$menu_background_color:    $theme_surface_menu;
-$page_background_color:     $theme_surface_content;
-```
-
-**Why this matters for upgrades:** When upgrading to a new Reverb version, `grep 'theme_'` finds every intentional customization in seconds. Without named variables, raw hex values scattered through 300+ component assignments are nearly impossible to audit against new defaults.
-
-### Example
-
-```scss
-// Project brand colors — grep 'theme_' to find all customizations
-$theme_primary:          #0052CC;
-$theme_on_primary:       #FFFFFF;
-$theme_surface:          #FAFBFC;
-$theme_surface_nav:      #F4F5F7;
-$theme_on_surface_nav:   #172B4D;
-$theme_surface_footer:   #253858;
-$theme_accent:           #0088CC;
-$theme_surface_menu:     #E8EEF2;
-
-// Map to layout color slots (bypasses neo — more direct)
 $_layout_color_1: $theme_primary;
 $_layout_color_2: $theme_on_primary;
-$_layout_color_3: $theme_surface_nav;
-$_layout_color_4: $theme_on_surface_nav;
-$_layout_color_5: $theme_surface_footer;
-$_layout_color_6: $theme_surface;
+$_layout_color_3: $theme_secondary;
+$_layout_color_4: $theme_on_secondary;
+$_layout_color_5: $theme_tertiary;
+$_layout_color_6: $theme_page;
 
-// Additional component overrides beyond the 6-slot cascade
-$menu_background_color: $theme_surface_menu;
-$link_default_color:     $theme_accent;
+$link_default_color:           $theme_accent;
+$toolbar_tab_background_color: darken($theme_primary, 10%);
 ```
 
-## `.weplugin` Migration
+## Packaged skins (`.weplugin`)
 
-`.weplugin` files are **deprecated** and will be removed in Reverb 3.0. They are zip archives typically containing:
+The *Skin* target setting (`connect-plugin-skin`) selects a `.weplugin` (a zip) from the format's `WebWorks Reverb 2.0.plugins\skin\` folder: Classic, Corporate, Metro, Neo, Social. Each ships `info.xml` and a full `skin.scss`; all but Neo add `_colors`, `_sizes`, `_borders`, `_fonts`; Corporate and Social add `_icons`; Metro adds `connect.scss`; Corporate adds `Pages/Connect.asp`. A skin's files resolve ahead of project `Formats/` overrides (only `Targets/` beats them), and a skin that ships `connect.scss` has to carry format fixes to that sheet itself.
 
-- `_colors.scss` — color variable overrides
-- `_sizes.scss` — dimension overrides (sometimes)
-- `Connect.asp` — HTML template modifications (sometimes)
+WebWorks recommends that new projects leave *Skin* unset and customize the format directly with the layers above. To move a project off a skin:
 
-### Migration Steps
+1. Rename the `.weplugin` to `.zip` and extract it.
+2. Diff each file against the installed format file; keep only real changes.
+3. Copy changed files to `Formats/WebWorks Reverb 2.0/Pages/…` (all targets) or `Targets/<Target>/Pages/…` (one target), restating colors in the prefixed-variable form above. A skin's slot numbers don't match the base format's (see Color cascade).
+4. Clear the *Skin* setting.
 
-1. Rename `.weplugin` to `.zip` and extract
-2. Identify which files contain actual customizations (diff against installation defaults)
-3. Copy customized `_*.scss` partials to the appropriate override level:
-   - `Formats/WebWorks Reverb 2.0/Pages/sass/` for format-wide
-   - `Targets/[TargetName]/Pages/sass/` for target-specific
-4. If `Connect.asp` was customized, copy to `Pages/` at the same level
-5. Remove the `.weplugin` from the project
+For a redesign rather than a like-for-like port, deliver three targets: *reference* (old skin, for comparison only), *match* (no skin, reproducing the old look), *no-skin* (no skin, the redesign base).
 
-### Migration Delivery Pattern
+## Removing redundant overrides
 
-The steps above extract a skin's *files*. When the goal is to move a customer off a *skinned look* entirely — a redesign, not a like-for-like port — deliver three targets so the old and new output can be compared side by side and the customer has a clean base to design against:
-
-| Target | *Skin* setting | Purpose |
-|--------|----------------|---------|
-| *reference* | skinned (old) | The old look, unchanged — **comparison only**, never the redesign base |
-| *match* | unset (no skin) | Reproduces the old look on the unskinned format — proves the unskinned format can hit parity |
-| *no-skin* | unset (no skin) | Clean unskinned format — the **recommended redesign base** |
-
-The *reference* target preserves the old output for side-by-side comparison. The *match* target de-risks the move by demonstrating the unskinned format can reproduce the existing look. The *no-skin* target is where the redesign actually happens, customized directly per [Recommended Setup for New Projects](#recommended-setup-for-new-projects-no-skin) above.
-
-## Removing Redundant Overrides
-
-After extracting customizations into `_custom-*.scss` partials and prefixed variables, the copied entry-point files (`skin.scss`, `webworks.scss`, `print.scss`, and similar) may end up byte-identical to the installed version, apart from the `@import "custom-*"` line. Any entry-point file that matches the installed default exactly *and* has no custom imports should be deleted from the override directory. The file resolver hierarchy will fall through to the installed default, reducing the surface area for upgrade-time merge conflicts.
-
-**Example.** A `print.scss` whose only customization is moved to `_custom-skin.scss` as an `@media print` rule then matches the installed default and should be deleted.
-
-**Diff workflow:**
+Delete an override that is identical to the installed file (apart from a now-unneeded `@import "custom-*"` line), so the resolver falls through to the installed version:
 
 ```bash
-diff "[Override]/Pages/sass/print.scss" \
-     "[Install]/Formats/WebWorks Reverb 2.0/Pages/sass/print.scss"
+diff "<override>/Pages/sass/print.scss" "<VersionRoot>/Formats/WebWorks Reverb 2.0/Pages/sass/print.scss"
 ```
-
-If the diff is empty (or contains only the `@import` line and that import is now redundant), delete the override file.
-
-## File Resolver Integration
-
-All SCSS files follow the ePublisher file resolver hierarchy. See `../epublisher/references/file-resolver-guide.md` for the complete four-level system.
-
-**Override priority for SCSS** (highest first):
-
-1. `Targets/[Target]/Pages/sass/_colors.scss` — single target
-2. `Formats/WebWorks Reverb 2.0/Pages/sass/_colors.scss` — all targets
-3. `Formats/WebWorks Reverb 2.0.base/Pages/sass/_colors.scss` — packaged defaults
-4. `[Install]/Formats/WebWorks Reverb 2.0/Pages/sass/_colors.scss` — installation fallback
-
-The same hierarchy applies to all partials, `skin.scss`, `webworks.scss`, `custom.scss`, and any custom files.
-
----
-
-**See also:**
-- `../epublisher/references/file-resolver-guide.md` — full override hierarchy
-- `runtime-rendered-ui.md` — splash Groups Grid and Assistant avatar: runtime-built DOM, `$splash_groups_*` variables, `ww_skin_*` hooks
-- `workflows/scss-theming.md` — step-by-step theming workflow
-- `customization-conventions.md` — annotations for non-SCSS overrides and `locales.xml` upgrade
-- GitHub issue: quadralay/epublisher-express-trial#9 — `$theme_` convention rationale

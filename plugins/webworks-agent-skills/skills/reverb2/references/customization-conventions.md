@@ -1,58 +1,38 @@
 # Reverb 2.0 Customization Conventions
 
-File-format-agnostic conventions for keeping every project customization locatable on upgrade. The SCSS-specific application of this principle (prefixed variables) is documented in `scss-architecture.md`; the conventions below cover non-SCSS override files and the `locales.xml` upgrade procedure.
+WebWorks conventions for keeping project overrides findable on upgrade, plus the `locales.xml` upgrade procedure. The SCSS counterpart (prefixed variables) is in `scss-architecture.md` § Variable naming convention.
 
-## Grepable Annotations for Non-SCSS Overrides
+## Annotate non-SCSS overrides
 
-Every project-specific change to a file in the override hierarchy should be locatable by a single grep across the project. SCSS files achieve this with a variable prefix (see `scss-architecture.md` § `$theme_` Naming Convention). All other file types use a comment containing a stable project identifier.
+Mark every project change in an overridden non-SCSS file with a comment carrying one short, stable project tag, the same tag the SCSS prefix uses, so one search finds every deviation:
 
-| File type | Comment form | Example |
-|---|---|---|
-| XML (`locales.xml`, configuration) | `<!-- PROJECT -->` or `<!-- PROJECT - description -->` | `<!-- DICAD - expanded stop words -->` |
-| ASP / HTML templates (`Connect.asp`, `Page.asp`) | `<!-- PROJECT -->` or `<%-- PROJECT --%>` | `<%-- DICAD --%>` |
-| SCSS | Use a prefixed variable (see scss-architecture) | `$dicad_primary_brand_color` |
+| File type | Comment | Example |
+|-----------|---------|---------|
+| XML (`locales.xml`, configuration) | `<!-- TAG -->` or `<!-- TAG - description -->` | `<!-- ACME - expanded stop words -->` |
+| ASP / HTML templates (`Connect.asp`, `Page.asp`) | `<!-- TAG -->` | `<!-- ACME -->` |
+| SCSS | Prefixed variable | `$acme_primary` |
 
-### Why this matters
+```bash
+grep -rn 'ACME' Targets/ Formats/
+```
 
-An upgrade auditor runs one grep per project tag (for example, `grep -r 'DICAD' Targets/`) to find every intentional deviation. Comments survive renames, reflows, and surrounding edits in ways that variables cannot — so the convention applies even to template files where SCSS-style prefixes aren't possible. The project tag should be short, stable, and unique enough to avoid accidental matches in unrelated content.
+Use a tag the team recognizes for a customer project (`ACME`), or `THEME`/`CUSTOM` for an internal one. `customization-audit` treats lines carrying `EPUB<n>` or `WEBWORKS` as annotated by default; pass the project tag with `--annotation-pattern`.
 
-### Choosing the tag
+## `locales.xml` on upgrade
 
-- For consultant or customer-engagement projects, use a project identifier the team already recognizes (for example, `DICAD`, `QS`). The tag then doubles as project identification across multiple projects.
-- For internal projects, a single stable tag (`THEME`, `CUSTOM`) is sufficient.
-- Use the same tag across SCSS prefixes and non-SCSS annotations so a single grep covers both.
+The installed strings and search settings are `Formats/Shared/common/locale/locales.xml`: per `<Locale>`, `<Strings>` (`<String name value>`), `<Index>` sections, and `<Search>` (`<MinimumWordLength>`, `<StopWords>`, `<Synonyms>`). A project overrides it in one of two places, with different upgrade behavior (`Formats/Shared/common/locale/select.xsl`):
 
-## `locales.xml` Upgrade Pattern
+| Override | Effect | On upgrade |
+|----------|--------|------------|
+| `Transforms/locales.xml` under `Targets/<Target>/` or `Formats/WebWorks Reverb 2.0/` | The matching `<Locale>` replaces the installed one; any `<String>` it lacks is filled from the installed file | New strings arrive automatically. New `<Index>` or `<Search>` content does not: diff those sections against the new installed file |
+| `common/locale/locales.xml` at a `Shared` level (usually `Formats/Shared/`; the `wwtransform:` order is in the epublisher file-resolver guide) | Replaces the installed file outright; no fill-in | Rebase: copy the new installed file, re-apply the annotated changes |
 
-`locales.xml` contains localized strings and search configuration (stop words, synonyms). Projects often customize it for domain-specific search behavior. On format upgrade, the installed `locales.xml` may add new strings the customization has never seen — overwriting the customer's file would lose new defaults, and copying the customer's file forward would miss them.
+A locale in a `Transforms/locales.xml` override (matched by name, then language) replaces the installed locale; there is no per-element merge beyond the `<String>` fill-in, and a `<String>` whose name the installed file doesn't define is dropped. Before preserving a string that looks untranslated, check it was deliberate; it may be a gap from an earlier translation pass. No override means nothing to do.
 
-### Procedure
+## Overrides that go inert on 2026.1
 
-1. Copy the installed `locales.xml` as the new base — this picks up all new strings automatically.
-2. Re-apply project-specific customizations (for example, expanded stop words, domain-specific search synonyms).
-3. Annotate each customization with a `<!-- PROJECT -->` or `<!-- PROJECT - description -->` comment so it remains locatable on the next upgrade.
-4. Do not assume untranslated strings are intentional customizations — verify before preserving. A string that appears untranslated may simply have been overlooked by a previous translation pass, not deliberately left in the source language.
-
-### Caveat
-
-This procedure assumes the customer's `locales.xml` overrides the installed default through the file resolver hierarchy. If `locales.xml` is missing from the project override directory, no upgrade is required — the installed default already applies and will continue to apply after the format upgrade.
-
-## Overrides That Go Inert on 2026.1
-
-An override does not have to break to stop working — the format can simply stop
-consulting it. Audit for these when upgrading a Reverb 2.0 project:
-
-| Override | What changed | What to do instead |
-|---|---|---|
-| `Pages/images/splash.png` | No template references it any more (EPUB2907). The file still ships, so the override resolves and is copied — it just never renders. **Silent.** | Override `Pages/Splash.asp`, or restyle the Groups Grid via the `$splash_groups_*` variables and `custom.scss` |
-| A pre-2026.1 `Pages/Splash.asp` | Still resolves and still renders — but it has no `<nav id="splash_groups">`, so the new Groups Grid never appears. **Silent.** | Re-base the override on the current `Splash.asp`. `scripts/lint-output.py` flags this (`splash-groups-container`, warn) |
-| A copied `skin.scss` / `webworks.scss` whose only customization is an `@import "custom-*"` line | Still works. But `custom.scss` (2026.1+) needs no entry-point copy at all | Consider moving the rules to `custom.scss` and deleting the copied entry point — see `scss-architecture.md` § "Removing Redundant Overrides" |
-
-Mechanism and hooks for the first two: `runtime-rendered-ui.md`.
-
----
-
-**See also:**
-- `scss-architecture.md` — `$theme_` and project-prefix variable conventions for SCSS files, and the `custom.scss` layer
-- `runtime-rendered-ui.md` — splash Groups Grid and Assistant avatar (runtime-built DOM)
-- `../epublisher/references/file-resolver-guide.md` — how overrides are resolved
+| Override | What changed | Instead |
+|----------|--------------|---------|
+| `Pages/images/splash.png` | No template references it (EPUB2907); still resolves and copies, never renders | Override `Pages/Splash.asp`, or restyle the Groups Grid (`runtime-rendered-ui.md`) |
+| Pre-2026.1 `Pages/Splash.asp` | Has no `<nav id="splash_groups">`, so the Groups Grid never appears | Re-base on the current `Splash.asp`; `lint-output.py` flags it (`splash-groups-container`) |
+| Copied `skin.scss` / `webworks.scss` that only add an `@import "custom-*"` line | Still works; `custom.scss` needs no entry-point copy | Move the rules to `custom.scss` and delete the copies |
