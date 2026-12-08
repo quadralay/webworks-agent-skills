@@ -59,9 +59,9 @@ a section per version, and a line per build that added something.
 - Every version or build that a marker names is listed there.
 - It is the only place that says whether a version or build is released. When
   one is released, change its status there; the markers stay as they are.
-- Each ePublisher skill's SKILL.md opens with a "Version in Use" step that
-  sends the agent to the index before it answers. A new ePublisher skill gets
-  the same step.
+- Each ePublisher skill's SKILL.md has the same short "Version in Use"
+  section, which sends the agent to the index only when an answer relies on
+  marked content. A new ePublisher skill copies it unchanged.
 
 The repository is public, so content for a build that is not yet released can
 be read before the release. The marker controls what an agent tells a
@@ -75,6 +75,31 @@ python scripts/check-version-markers.py
 
 The checker fails on a marker that names a version or build the index does
 not list, and on a version gate written in another form.
+
+## Skill Content Standard
+
+Skills are read by agents, which act on every line. These rules keep them lean
+and sourced. They live here, outside `plugins/webworks-agent-skills/`, so they
+never load into a user's session.
+
+- **Write for an agent.** State what is true and what to do. No tutorials,
+  narrative, or checklists the agent can't act on.
+- **Source every claim**: a trunk path or revision, a shipping format file, or
+  a `.resx` string. Fix or cut what you can't confirm, and list each
+  correction with its source in the PR description.
+- **One home per fact.** Project, resolver, and format-trait facts live in the
+  `epublisher` skill; other skills link to them.
+- **Point to the script** when a script does the step, rather than writing
+  the step out.
+- **Keep SKILL.md short** ([Size Limit](#size-limit)), with detail in
+  `references/` files that load on demand. The `description` names concrete
+  triggers: file types, tasks, symptoms.
+- **No customer names or support case numbers.** The repository is public.
+- **Label WebWorks conventions as conventions**, not as product behavior, and
+  give them no [version marker](#version-markers).
+
+Also follow [Version Markers](#version-markers), [New Python Tools](#new-python-tools),
+and [Versioning](#versioning).
 
 ## SKILL.md Authoring
 

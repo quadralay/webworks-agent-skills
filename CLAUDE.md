@@ -10,6 +10,10 @@ Run the bump script before creating a PR; include the bump in the PR:
 scripts/bump-version.sh [patch|minor|major]
 ```
 
+### Skill content
+
+Write and review skill content against CONTRIBUTING.md "Skill Content Standard".
+
 ### New Python Tools
 
 Create new skill Python tools by copying `templates/skill-python-tool.py` — it bakes in the UTF-8 conventions that Windows locale codepages otherwise break. Rules in CONTRIBUTING.md "New Python Tools".
