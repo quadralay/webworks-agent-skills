@@ -10,6 +10,12 @@ Check the user's ePublisher version before recommending anything listed here. Tw
 
 - Markdown adapter: variable names may contain `-` (`$product-name;`), and a list item's indented continuation paragraph is substituted; tab-indented code blocks are no longer substituted (see the markdown-integration skill's `references/integration-patterns.md`)
 
+### ePublisher 2026.2 (pre-release)
+
+**Formats:**
+
+- PDF - XSL-FO: a failed Apache FOP run is a build error, including when it leaves a partial PDF (EPUB3113). Projects that override `compile.xsl` need the same change in their override. See the pdf-xslfo skill's `references/fop-engine.md`.
+
 ### ePublisher 2026.1
 
 **Projects, Designer and Express** (see `project-parsing-guide.md` § Origin and Synchronization):
@@ -34,7 +40,7 @@ Check the user's ePublisher version before recommending anything listed here. Tw
 
 **Formats:**
 
-- PDF - XSL-FO compiles with Apache FOP 2.11 (2022.1–2025.1 use FOP 2.8). A FOP failure or a missing PDF is a build error. In earlier versions the build reports success, and the FOP output is logged as warnings. See the pdf-xslfo skill's `references/fop-engine.md`.
+- PDF - XSL-FO compiles with Apache FOP 2.11 (2022.1–2025.1 use FOP 2.8). A missing PDF is a build error, and only FOP's warning and error lines log as warnings. In earlier versions the build reports success, and all FOP output is logged as warnings. See the pdf-xslfo skill's `references/fop-engine.md`.
 - WebWorks Reverb 2.0 ships `Pages\sass\custom.scss` (see the reverb2 skill).
 
 **Input adapters:**
