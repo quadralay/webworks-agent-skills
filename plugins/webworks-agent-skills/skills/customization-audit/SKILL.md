@@ -19,7 +19,7 @@ description: >
 
 ## Version in Use
 
-Unmarked content is true for every ePublisher version from 2024.1 on. Before you answer from content marked `(2026.1+)`, `(2026.1.4788+)`, or `(through 2025.1)`, find the version in use and apply the marker as the epublisher skill's `references/version-compatibility.md` says.
+Unmarked content is true for every ePublisher version from 2024.1 on. Before you answer from content with a version marker, such as `(2026.1+)`, `(2026.1.4788+)`, or `(through 2025.1)`, find the version in use and apply the marker as the epublisher skill's `references/version-compatibility.md` says.
 
 ## Commands
 
