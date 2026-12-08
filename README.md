@@ -30,7 +30,6 @@ All skills activate automatically based on your project context.
 | **reverb2** | Reverb 2.0 output testing, CSH analysis, SCSS theming |
 | **pdf-xslfo** | PDF - XSL-FO output knowledge — Apache FOP compile debugging and documented solutions from real cases (image scaling/quality, repeating table captions, silently missing PDFs) |
 | **customization-audit** | Audit advanced customizations (overrides) on upgrade — drift detection, fork-point discovery, and removal of retired/orphan/cruft/redundant overrides |
-| **claude-md-audit** | Audit and shrink `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` to behaviorally-focused entries the agent can't self-discover |
 | **humanizer** | Remove signs of AI-generated writing from text — [vendored from blader/humanizer](plugins/humanizer/README.md) with planned divergence for agent-readable input |
 
 For Markdown++ **format syntax**, validation, and authoring best practices, install the companion plugin [`quadralay/markdown-plus-plus`](https://github.com/quadralay/markdown-plus-plus). The `markdown-integration` skill in this plugin defers to it for format-level concerns and focuses on the ePublisher integration layer.
@@ -62,14 +61,6 @@ You: "Change the primary color to #2563eb"
 Claude: Guides you through SCSS variable overrides with proper cascade mappings
 ```
 
-**Agent context file audit:**
-```
-You: "Audit our CLAUDE.md — it's gotten bloated"
-Claude: Backs up to CLAUDE.md.bak, then reduces to entries that prevent
-        real agent mistakes (removes discoverable architecture, tech lists,
-        directory layouts)
-```
-
 ## Requirements
 
 | Skill | Platform | Requirements |
@@ -80,7 +71,6 @@ Claude: Backs up to CLAUDE.md.bak, then reduces to entries that prevent
 | reverb2 | Windows | ePublisher + browser |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
 | customization-audit | Windows | ePublisher 2024.1+ (multiple installed versions enable 3-way) |
-| claude-md-audit | Any | Claude Code |
 | humanizer | Any | Claude Code or Claude Desktop |
 
 ## Contributing
