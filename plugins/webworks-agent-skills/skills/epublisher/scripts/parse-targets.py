@@ -209,7 +209,7 @@ def ensure_utf8() -> None:
 def main() -> int:
     ensure_utf8()
     parser = argparse.ArgumentParser(
-        description='Parse ePublisher project files (.wep, .wrp) to extract target and format information.',
+        description='Parse ePublisher project files (.wep, .wrp, .wxsp) to extract target and format information.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exit Codes:
@@ -240,7 +240,7 @@ Examples:
     )
 
     parser.add_argument('project_file', metavar='project-file',
-                        help='Path to .wep or .wrp project file')
+                        help='Path to .wep, .wrp, or .wxsp project file')
     parser.add_argument('-l', '--list', action='store_true',
                         help='List all targets with details')
     parser.add_argument('-f', '--format-names', action='store_true',

@@ -30,7 +30,7 @@ ACTION=""
 PROJECT_FILE=""
 DOCUMENT_PATH=""
 GROUP_NAME=""
-DOCUMENT_TYPE="fm-maker"
+DOCUMENT_TYPE="normal"
 VERBOSE=false
 
 # Color codes for output
@@ -80,8 +80,8 @@ ACTIONS:
 
 OPTIONS:
     -g, --group NAME        Group name for adding documents
-    --type TYPE             Document type (default: fm-maker)
-                            Options: fm-maker, fm-html, fm-dita, fm-word
+    --type TYPE             Document type (default: normal)
+                            Options: normal, toc, index, front-matter, book
     --json                  Output in JSON format (list only)
     --verbose               Enable verbose output
     --help                  Show this help message
@@ -138,8 +138,8 @@ validate_project_file() {
 
 generate_id() {
     local length="${1:-11}"
-    # Generate random alphanumeric ID
-    cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w "$length" | head -n 1
+    # Random ID in ePublisher's form: base64url characters, 11 by default
+    cat /dev/urandom | tr -dc 'A-Za-z0-9_-' | fold -w "$length" | head -n 1
 }
 
 list_documents() {
@@ -318,7 +318,7 @@ add_document() {
 
     # Generate unique document ID
     local doc_id
-    doc_id=$(generate_id 9)
+    doc_id=$(generate_id 11)
 
     # Create document element
     local new_doc="    <Document Path=\"$doc_path\" Type=\"$doc_type\" Included=\"true\" DocumentID=\"$doc_id\" />"

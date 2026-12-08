@@ -58,13 +58,9 @@ FOP directory, not inside it). Font discovery, glyph coverage, bold/italic
 synthesis, and CJK output all depend on what the xconf exposes, not on
 which fonts Windows renders with.
 
-`wwhelper:` resolves in this order, so a project can override the xconf
-(or the whole FOP directory) without touching the installation:
-
-1. `Targets/<TargetName>/Helpers/`
-2. `Formats/PDF - XSL-FO/Helpers/` (project)
-3. `Formats/Helpers/` (project)
-4. Installation `Helpers/`
+A project can override the xconf (or the whole FOP directory) without
+touching the installation; the levels are in the epublisher skill's
+[`file-resolver-guide.md` § Helpers](../../epublisher/references/file-resolver-guide.md#helpers).
 
 Prefer a project-level xconf copy, or changing the style's font to one FOP
 already resolves, over editing the installation's xconf. That edit affects

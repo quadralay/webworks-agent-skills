@@ -394,7 +394,7 @@ The same hierarchy applies to all partials, `skin.scss`, `webworks.scss`, `custo
 ---
 
 **See also:**
-- `../epublisher/references/file-resolver-guide.md` — full override hierarchy (its Workflow 3 documents the `_custom-skin.scss` / `_custom-webworks.scss` route; [The `custom.scss` Layer](#the-customscss-layer) above is the 2026.1+ alternative)
+- `../epublisher/references/file-resolver-guide.md` — full override hierarchy
 - `runtime-rendered-ui.md` — splash Groups Grid and Assistant avatar: runtime-built DOM, `$splash_groups_*` variables, `ww_skin_*` hooks
 - `workflows/scss-theming.md` — step-by-step theming workflow
 - `customization-conventions.md` — annotations for non-SCSS overrides and `locales.xml` upgrade
