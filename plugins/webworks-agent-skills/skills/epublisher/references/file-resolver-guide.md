@@ -51,7 +51,19 @@ Format files are referenced through URI schemes. Each level is probed in order a
 5. `<project>\Formats\<FormatName>.base\Shared\`
 6. `<VersionRoot>\Formats\<FormatName>\Shared\`, then `<VersionRoot>\Formats\Shared\`
 
-`Formats\Shared\` is not an output format. It holds transforms, locale files, and other resources that every format references through `wwtransform:`. Other schemes: `wwhelper:` (`Helpers\`), `wwadapter:` (`Adapters\`), `wwprojfile:` (project `Files\`), `wwprojoutput:` (target output directory), `wwprojdata:` (target Data directory).
+`Formats\Shared\` is not an output format. It holds transforms, locale files, and other resources that every format references through `wwtransform:`. Other schemes: `wwhelper:` (see [Helpers](#helpers)), `wwadapter:` (`Adapters\`), `wwprojfile:` (project `Files\`), `wwprojoutput:` (target output directory), `wwprojdata:` (target Data directory).
+
+### Helpers
+
+`wwhelper:` resolves external tools and their configuration, such as Apache FOP and its `apache-fop-<version>.xconf`. Order:
+
+1. `<project>\Targets\<TargetName>\Helpers\`
+2. Target plugins, then format plugins (their `Helpers\`)
+3. `<project>\Formats\<FormatName>\Helpers\`
+4. `<project>\Formats\Helpers\`
+5. The installation's `Helpers\` (`<VersionRoot>\Helpers\`)
+
+Helpers have no `.base` level. The resolver also probes `<VersionRoot>\Formats\<FormatName>\Helpers\` and `<VersionRoot>\Formats\Helpers\` before level 5, but the installation ships neither. Save as Stationery copies the project's `Formats\Helpers\` into the Stationery. Sources: `Publish/Core/Engine/EngineTargetFormat.cs` (`RegisterSchemeBaseUris`), `Publish/Core/Format/FormatLibraryInfo.cs` (`CreateUriMapper`), `Publish/Core/Format/FormatFactory.cs` (`HelpersDirectoryPath`), `Publish/Core/Project/FormatTarget.cs` (plugin directories).
 
 Matching is case-insensitive (Windows file probes), but the relative path below the level root must otherwise equal the installation path exactly: same folder names, same depth, same file name. A file at `Formats\WebWorks Reverb 2.0\Connect.asp` (missing `Pages\`) or under `Formats\WebWorks Reverb\` (wrong format name) is never found, and the build silently uses the next level.
 
