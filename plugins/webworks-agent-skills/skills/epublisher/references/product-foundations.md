@@ -74,7 +74,7 @@ When this skill's references are insufficient, use these authoritative sources i
 The four skills in this plugin form a pipeline:
 
 1. **epublisher** — Understand project structure, targets, file resolver
-2. **markdown-integration** — Wire Markdown++ source documents into the project (variable resolution, style mapping to Stationery, condition layering, helper-adapter behavior)
+2. **markdown-integration** — Wire Markdown++ source documents into the project (per-target variables and conditions, style mapping to Stationery, adapter behavior)
 3. **automap** — Execute builds via CLI
 4. **reverb2** — Test and customize Reverb 2.0 output
 

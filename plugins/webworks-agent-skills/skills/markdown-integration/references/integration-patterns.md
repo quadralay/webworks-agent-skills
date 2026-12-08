@@ -1,245 +1,143 @@
-# Markdown++ Integration Patterns
+# Markdown++ in ePublisher: Adapter Reference
 
-Detailed walkthroughs of how Markdown++ extensions integrate with ePublisher concepts. For format-level syntax rules, see the `markdown-plus-plus` skill in the [`quadralay/markdown-plus-plus`](https://github.com/quadralay/markdown-plus-plus) plugin.
+How ePublisher's Markdown adapter (`Adapters/helper/markdown/` in the installation) turns Markdown++ source into a published document. Format syntax is in the `markdown-plus-plus` skill ([`quadralay/markdown-plus-plus`](https://github.com/quadralay/markdown-plus-plus)); this file covers what ePublisher does with it.
 
-## Variable Layering
+## Processing Order
 
-Variables resolve through a four-level hierarchy. Each level overrides those below it for that target.
+For each source document in a build, the adapter:
 
-| Priority | Source | Defined in | Scope |
-|----------|--------|------------|-------|
-| 1 (highest) | Job file `<Variables>` under `<Target>` | `.waj` | One target in one build |
-| 2 | Target-specific variables | `.wep`/`.wrp` | One target across all builds of that project |
-| 3 | Project Variables window | `.wep`/`.wrp` | All targets in the project |
-| 4 (lowest) | Stationery defaults | `.wxsp` | All projects derived from this Stationery |
+1. Processes the host file and then each included file, recursively. For each file, it removes a BOM, turns YAML front matter into a `markers:{...}` comment tag, removes the content of conditions that evaluate false, rebases relative link and image paths to that file's folder, and replaces each `<!--include:...-->` line with the included file's processed text.
+2. Substitutes variables in the assembled text.
+3. Parses the result into WIF (styles, aliases, markers).
 
-### Pattern: Per-Environment Variable Override
+Consequences:
 
-Use case: same project builds for staging and production with different URLs.
+- A condition can wrap an include. The included file is read only when the condition is true.
+- Variable values are inserted as Markdown source before parsing, so a value can carry Markdown (`**bold**`). A value can't add an include or a condition, because those are already resolved.
+- Front matter in an included file becomes markers on that file's first element inside the host.
 
-1. Stationery defines `$api_url;` with a development default.
-2. Project does not override.
-3. Two targets exist: `Reverb-Staging`, `Reverb-Production`.
-4. Each target overrides `$api_url;` with its environment-specific value.
-5. Source documents reference `$api_url;` once; output differs per target.
+The adapter's warnings appear in the build log as warnings; none of them fails the build. When ePublisher scans documents (Designer's **Scan Selected**), the adapter runs the same include expansion and reports the documents' styles, marker names, conditions, and variables to the project. ePublisher records included files as dependencies of the host, so editing an included file rebuilds the host.
 
-### Pattern: CI/CD Variable Override per Build
+The adapter has no project settings of its own: there is no Markdown entry under `<AdapterConfigurations>`.
 
-Use case: build pipeline injects build-number or release-date at build time.
+## Variables
 
-1. Stationery and project leave `$build_number;` unset.
-2. CI generates a `.waj` job file with `<Variables><Variable name="build_number" value="1234"/></Variables>` under each target.
-3. AutoMap consumes the job file; the value flows through to output.
+Values are per target: **Target > Variables** in Designer, stored in the project (`.wep`, `.wrp`) or Stationery (`.wxsp`) as:
 
-## Style Mapping to Stationery
-
-`<!--style:Name-->` is a *reference*. The Stationery defines the *implementation*.
-
-### Walkthrough: Adding a New Callout Style
-
-Goal: add a `<!--style:WarningCallout-->` style that renders with a red border and an icon in Reverb output.
-
-1. **Edit the Stationery** (`.wxsp`):
-   - Add `WarningCallout` to the style definitions.
-   - Define its block-level type (paragraph, blockquote, list).
-2. **Customize the format** for visual rendering:
-   - For Reverb 2.0: add a CSS rule for `.WarningCallout` to a customization SCSS file under `[Project]/Formats/WebWorks Reverb 2.0/Pages/sass/` (see `reverb2` skill).
-   - For PDF: add the corresponding XSL-FO template.
-3. **Use the style in Markdown++**:
-   ```markdown
-   <!--style:WarningCallout-->
-   > **Warning:** Action cannot be undone.
-   ```
-
-A common error sequence:
-
-1. Add `<!--style:WarningCallout-->` to the document.
-2. Build — output renders as a plain blockquote.
-3. Conclude there is a Markdown++ syntax bug.
-
-The bug is in step 1: the Stationery does not define `WarningCallout`, so the helper adapter passes the comment through but no format CSS targets it. Always confirm the Stationery defines the style first.
-
-### Per-Target Style Overrides
-
-The file resolver hierarchy lets a single style render differently per target without changing source documents:
-
-```
-[Project]/Targets/Reverb-Internal/Pages/sass/_custom-skin.scss
-  → overrides .WarningCallout for the Internal target
-
-[Project]/Formats/WebWorks Reverb 2.0/Pages/sass/_custom-skin.scss
-  → applies to all Reverb targets in this project
-
-[Project]/Formats/WebWorks Reverb 2.0.base/Pages/sass/_custom-skin.scss
-  → packaged defaults
-
-[Install]/Formats/WebWorks Reverb 2.0/Pages/sass/_custom-skin.scss
-  → installation fallback
+```xml
+<FormatConfiguration TargetID="...">
+  <Variables>
+    <Variable Name="product_name" Value="ePublisher" UseDocumentValue="False" />
+  </Variables>
+</FormatConfiguration>
 ```
 
-See the `epublisher` skill's `references/file-resolver-guide.md` and the `reverb2` skill's SCSS architecture for details.
+An AutoMap job's `<Target>` can replace listed variables for that build; see the `automap` skill's `references/job-file-guide.md` (`<Variables>` Element). In a job, an omitted `UseDocumentValue` reads as `False`.
 
-## Condition Layering
+- **Only `UseDocumentValue="False"` entries reach the adapter.** A scanned variable is added with **Use Document Value** on and an empty value; typing a value in the Variables window turns it off. When you edit project XML, set `UseDocumentValue="False"` yourself.
+- **A variable that doesn't reach the adapter** is published as the literal `$name;`. One that reaches it with an empty value is removed.
+- **Names with a hyphen are never substituted.** The adapter matches `$`, then letters, digits, and `_`, then `;`. `$product-name;` is neither substituted nor listed by the scan, although the Markdown++ name rule allows `-`. Use `_`.
+- **Not substituted:** text in code fences and one-line code spans, `\$name;` (published as `$name;`), and any line indented four or more spaces. The last includes a list item's second paragraph (`1. Step` followed by a blank line and `    More text $name;`).
+- Names are case-sensitive.
 
-The Conditions window in the `.wep`/`.wrp` project defines the set of condition names available. Visibility — which of those conditions are active for a given target — is then resolved by the layering below.
+## Conditions
 
-| Priority | Source | Defined in | Scope |
-|----------|--------|------------|-------|
-| 1 (highest) | Job file `<Conditions>` under `<Target>` | `.waj` | One target in one build |
-| 2 | Per-target visibility | `.wep`/`.wrp` | One target across all builds |
+Visibility is per target: **Target > Conditions** in Designer, stored as:
 
-### Pattern: Single Source, Multiple Audiences
-
-Use case: documentation source produces both an internal-only and a customer-facing build.
-
-1. Conditions window defines `internal` and `external`.
-2. Source documents wrap internal content:
-   ```markdown
-   <!--condition:internal-->
-   Engineering notes about the rate limiter.
-   <!--/condition-->
-   ```
-3. Two targets: `Help-Customer` and `Help-Internal`.
-4. `Help-Customer` enables `external` only; `Help-Internal` enables both.
-5. Same source files; different output content.
-
-### Pattern: Format-Specific Content
-
-Use case: print version omits interactive web elements.
-
-1. Conditions window defines `web`, `print`.
-2. Source uses `<!--condition:web-->` and `<!--condition:print-->` to gate content.
-3. Reverb target enables `web`; PDF target enables `print`.
-
-## Source Document Group Composition
-
-How includes interact with project source document groups.
-
-### Pattern: Topic Map as Single Source File
-
-Goal: a 30-chapter user guide where each chapter lives in its own file but builds as one document.
-
-1. Create `_user-guide.md` containing a title and the includes. The marker attaches to the heading directly below it (a blank line between them would orphan it):
-   ```markdown
-   <!--marker:Title="User Guide"-->
-   # User Guide
-
-   <!--include:01-introduction.md-->
-   <!--include:02-getting-started.md-->
-   ...
-   ```
-2. Add **only** `_user-guide.md` to the source document group.
-3. Build — the helper adapter resolves all includes; output is one structured document.
-
-The included chapter files do not need to be in the group. They will be processed during the include resolution.
-
-### Pattern: Mixed Standalone and Included Documents
-
-Goal: chapters are usable standalone (separate Reverb topics) and also referenced from a parent document.
-
-If chapter files appear in the group **and** the parent includes them, they will build twice — once standalone, once embedded — producing duplicate URLs.
-
-Choose one composition:
-
-- **Topic-map only**: parent file in group, chapters not in group.
-- **Standalone only**: chapters in group, parent file not in group.
-- **Hybrid via conditions**: parent uses conditional includes only when a `topic-map` condition is enabled, and use that condition selectively per target.
-
-## Marker Patterns for Output
-
-### Search Keyword Augmentation
-
-```markdown
-<!--marker:Keywords="REST, API, endpoint, webhook"-->
-# Webhook Configuration
+```xml
+<Conditions Expression="" UseClassicConditions="False" UseDocumentExpression="True">
+  <Condition Name="print_only" Value="Hidden" Passthrough="False" UseDocumentValue="False" />
+</Conditions>
 ```
 
-These terms feed the Reverb full-text search index. They do not appear in the page; they only affect search hit relevance.
+A job's `<Condition name="..." value="True|False">` replaces a listed condition for that build (`automap` skill, `references/job-file-guide.md`).
 
-### Index Entries
+- **Only `UseDocumentValue="False"` entries reach the adapter.** A condition that doesn't reach it is unset. That covers a condition the project hasn't scanned and a scanned condition left at **Use document value**, the default. Content for an unset condition is always published, under both `<!--condition:x-->` and `<!--condition:!x-->`.
+- **Evaluation:** `Visible` is true and `Hidden` is false. A comma is OR, a space is AND, and a leading `!` is NOT. Names must match exactly, including case: `Web` in a document is unset when the target defines `web`.
+- **Ignored for Markdown++:** the target's Boolean expression settings (`Expression`, `UseClassicConditions`, `UseDocumentExpression`) and `Passthrough`.
+- Conditions are resolved at build time. Content that evaluates false isn't in the output at all.
 
-```markdown
-<!--marker:IndexMarker="Authentication"-->
-## OAuth Setup
+## Styles
+
+With no style tag, the adapter names elements `Paragraph`, `Heading 1` through `Heading 6`, `Title 1` and `Title 2` (setext `=` and `-`), `Blockquote`, `OList`, `UList`, `Code Block`, `Code Fence`, `Table`, `Horizontal Rule`, `Link`, `Image`, and `HTML`. A `<!--style:Name-->` tag replaces the name.
+
+- The scan adds every name to the project's styles. A name with no Stationery rule gets the adapter's defaults for its element kind (a styled blockquote gets the blockquote's grey background and left border) and publishes without warning.
+- Stationery rules match the style name exactly, including case (`<Rule Key="WarningCallout">` under `<Rules Type="Paragraph">`). To change how a style renders, edit the Stationery or project in Style Designer, not the `.md` file.
+- Reverb writes the style name as the element's `class`, in NCName-safe form (`wwstring:CSSClassName`). Check the class in the built HTML before you write CSS for it; Reverb SCSS customization is in the `reverb2` skill.
+
+## Includes and Document Groups
+
+- An include path is relative to the including file, or absolute. Only `.md` files are included. When a file is missing, isn't `.md`, or is already in the include chain, the adapter logs `Include file not found`, `Include file type not supported`, or `Skipping recursive include file` and leaves the include line in place.
+- Add only the host file to a group; its includes come with it. A file that is also a group document is published twice: as its own page and inside the host.
+- Relative links and images in an included file resolve from that file's folder.
+
+### Linking to Content That Comes In by Include
+
+An included file is not a project document; only the host is. A link that names the included file has nothing to resolve to, and it fails silently:
+
+- By default, Reverb 2.0 renders the link text with no link.
+- With **Preserve Unknown File Links** (`preserve-unknown-file-links`) on, the build copies the `.md` file into `baggage/` and links to the copy, so the reader opens raw Markdown.
+
+Link through the host instead:
+
+| Link from | Write | Example |
+|-----------|-------|---------|
+| Another project document | The host file, with the target's alias | `[Landmark IDs](../reverb/_reverb.md#landmark-stability)` |
+| A file in the same host's include tree | The alias alone | `[Landmark IDs](#landmark-stability)` |
+| Another federated parcel, or anywhere paths are unreliable | A Landmark URL (see below) | `[Landmark IDs](#/landmark-stability)` |
+
+`scripts/audit-bindings.py` reports these links before a build. After a build, find them with:
+
+```bash
+grep -rho 'href="[^"]*baggage/[^"]*\.md[^"]*"' Output/<target>
 ```
 
-Generates an index entry visible in Reverb's index pane (and in PDF index sections).
+## Markers
 
-Hierarchical entries:
+What a marker does depends on its marker style's **Marker type** (`marker-type`, default `ignore`). For example, the Keywords and Description types write the page's `<meta>` tags and feed the Reverb search index, and the Topic alias type (`topic`) makes a CSH topic. A marker name with no Stationery rule does nothing.
 
-```markdown
-<!--marker:IndexMarker="Authentication:OAuth"-->
-## OAuth Setup
+- **Values.** A simple-form value may be empty (`marker:DropDownEnd=""`) and may contain `=` and `;` inside its quotes (`marker:Hyperlink="https://example.com/page?id=42"`). A value that needs a double quote, `-->`, or a line break must use the `markers:{...}` form with JSON escapes (`\"`, `>` for the `>`, `\n`).
+- **Names.** The simple form takes a letter or underscore, then letters, digits, `_`, `-`, or spaces (`marker:Index Entry="setup"`). The JSON form takes any key.
+- **One value per name per element.** The adapter keeps an element's markers by name, so a repeated key keeps only its last value, with no build warning. The markdown-plus-plus validator (1.18.0 and later) reports it as MDPP022. Put each value on a different element. In a multiline table, a tag on its own physical row of a cell attaches to that cell's paragraph:
 
-<!--marker:IndexMarker="Authentication:API Key"-->
-## API Key Setup
-```
+  ```markdown
+  <!-- multiline -->
+  | Message                                            | Definition              |
+  | -------------------------------------------------- | ----------------------- |
+  | <!--marker:TopicAlias="tables_without_summaries"--> |                         |
+  | Table is missing a table summary.                  | Insert a table summary. |
+  |                                                    |                         |
+  ```
 
-Multiple entries:
+- **IndexMarker.** Commas separate entries and a colon separates the two levels: `"Authentication, Security:Tokens"` makes `Authentication` and `Security` > `Tokens`. Text after a second colon is dropped, and an entry can't contain a comma.
+- **Lists and blockquotes.** A marker in a list's or blockquote's tag lands on the first paragraph inside it. To mark a later paragraph, tag that paragraph.
+- **Inline markers.** A `marker:` or `markers:` command right before a bold, italic, strikethrough, or code run, or before a link, attaches to it. The Markdown++ output format writes such markers back inline while the paragraph style's **Markdown++ markers** option (`markdown++-markers`) is on, which is the default.
+- **PassThrough.** A comment command the adapter rejects or doesn't recognize becomes a `PassThrough` marker that carries the raw comment, with no build error. To find one, search the built pages for raw `<!-- marker:` or `<!-- style:` text.
 
-```markdown
-<!--markers:{"IndexMarker": "Authentication, Security:Tokens, OAuth"}-->
-## OAuth Setup
-```
+## YAML Front Matter
 
-### Custom Metadata
-
-```markdown
-<!--markers:{"Author": "Documentation Team", "LastReviewed": "2025-Q3"}-->
-## Release Process
-```
-
-Put both markers in one comment tag directly above the element they describe. Two stacked tags would orphan the upper one.
-
-These appear as metadata in the WIF intermediate format and are available to format XSL transforms for custom output processing. Useful for tagging content for downstream tools.
-
-### Topic Metadata from Front Matter
+Front matter becomes markers on the file's first content element:
 
 ```markdown
 ---
-keywords: webhooks, REST, notifications
-description: Configure outbound webhooks for build events.
+description: How to install ePublisher on a single computer.
+keywords: install, setup, first run
 ---
 
-# Webhook Configuration
+# Installing ePublisher
 ```
 
-The helper adapter turns the front matter into `Keywords` and `Description` markers on the first heading, the same as a `markers:{...}` tag above it. To override one value for this document, set it in a comment tag on that heading; the tag's value wins over the front matter.
+The heading gets a `Description` marker and a `Keywords` marker.
 
-## Alias Patterns for CSH and Cross-Document Linking
+- **Placement.** It must start on the first line, between two lines that hold only `---`.
+- **Content.** Flat `key: value` lines only; blank lines and `#` lines are ignored. Any other line, such as a nested value or a `- item` list, leaves the front matter in the document unchanged and logs a warning. A bracketed list (`[install, setup]`) is stored as one JSON string, `["install", "setup"]`, so write keywords as plain comma-separated text.
+- **Names.** Each key becomes a marker of the same name. `keywords` and `description` become `Keywords` and `Description` in any capitalization. Other keys (`mdpp-version`, `date`) do nothing unless the Stationery has a marker style for them.
+- **Existing tag.** When the first element already has a comment tag, the front matter markers join it, and a key the tag also sets keeps the tag's value.
 
-### Stable URLs
+## Aliases, Landmark IDs, and CSH
 
-```markdown
-<!--#configure-webhooks-->
-## Configuring Webhooks
-```
-
-The alias becomes the topic's URL fragment. If the heading text later changes from "Configuring Webhooks" to "Setting Up Webhooks," the URL stays `#configure-webhooks` because the alias drove it. Without the alias, the URL would change with the heading.
-
-### Cross-Document Links
-
-```markdown
-For setup details, see [Webhook Configuration](webhooks.md#configure-webhooks).
-```
-
-The build resolves the cross-document link to the correct output URL for the target's format.
-
-### Context Sensitive Help (CSH)
-
-CSH topic IDs in the host application correspond to alias names. Coordinate with the host-app team to use stable, well-named aliases on every topic that should be CSH-addressable. Use the `reverb2` skill's `parse-url-maps.py` to confirm the alias-to-URL mapping after build.
-
-## Build-Time vs Source-Time Concerns
-
-A useful mental model when debugging:
-
-| Concern | Resolved at | Diagnose by |
-|---------|-------------|-------------|
-| Variable value | Build time, per target | Check Variables window, target overrides, job file |
-| Style rendering | Build time + format CSS/XSL | Check Stationery definition, format customization |
-| Condition visibility | Build time, per target | Check per-target condition settings, job file |
-| Include resolution | Build time, helper adapter | Check paths relative to including file |
-| Marker effects | Build time, then format processing | Check marker syntax, then format-specific behavior |
-| Alias URL | Build time, format-specific | Check format's URL generation (e.g., `url_maps.xml` for Reverb) |
-
-Format syntax errors (unclosed conditions, malformed JSON) are caught earlier — at the helper adapter parse step. Use the `markdown-plus-plus` skill's validation script (in the `quadralay/markdown-plus-plus` plugin) to catch those before AutoMap runs.
+- `<!--#alias-->` adds an anchor. The adapter also gives each heading an alias made from its text, which changes when the text does, so give every heading that others link to an explicit alias.
+- **Landmark IDs** (Reverb 2.0) are generated for paragraphs whose style's **Generate Landmark ID** (`generate-landmark-id`) is true. Its default, Auto, means paragraphs with a TOC level: the Markdown++ headings and titles. The paragraph style option **Landmark ID Format** (`landmark-id-format`) sets the ID:
+  - **Hashed (16 char)**, the default, or **Hashed (8 char)**: a hash of the document's path and its first alias. Moving or renaming the `.md` file changes it.
+  - **Source ID**: the first alias itself, which survives a move. `#/<alias>` then reaches the heading.
+- **CSH.** The topic ID a host application calls comes from a marker whose Marker type is Topic alias (by convention `<!--marker:TopicAlias="topic-id"-->`), not from the alias. Topics are listed in `url_maps.xml`; check them with the `reverb2` skill's `parse-url-maps.py`.
