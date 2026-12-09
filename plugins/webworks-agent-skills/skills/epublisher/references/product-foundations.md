@@ -39,6 +39,10 @@ Use the product's words: *targets* (output targets) not "configurations", *Stati
 | harvest | "read the deployed output" |
 | orchestration (job model) | composition |
 | Mimic | launcher |
+| `platform` action, Platform deploy setting | WebWorks Platform destination |
+| token, token store | connection, saved connection (`WEBWORKS_PLATFORM_TOKEN` keeps its name) |
+
+On the WebWorks Platform, an *Output* is the hosted copy of one output target's output; never call it an output target.
 
 Canonical glossaries: the ePublisher repository's `docs/reference/glossary.md`, and `quadralay/markdown-plus-plus` `GLOSSARY.md` for Markdown++ terms (a *comment tag* contains *commands*; combine commands with `;` in one tag, never stack tags).
 

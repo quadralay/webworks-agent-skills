@@ -48,12 +48,14 @@ from typing import Optional
 # tool shares one definition of the composition element vocabulary.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.wacj import (  # noqa: E402
-    ACTION_FOLDER, ACTION_S3, COMPOSITION_EXTENSION, COMPOSITION_ROOT,
+    ACTION_PLATFORM, COMPOSITION_EXTENSION, COMPOSITION_ROOT,
+    INLINE_ACTION_MESSAGE, INLINE_ACTIONS,
     JOB_EXTENSION, JOB_ROOT, MEMBER_EXTENSIONS, MERGE_SETTINGS_ELEMENT,
     MODE_AUTOMATIC,
     ROLE_SHELL, TARGET_SOURCE_AUTO, TARGET_SOURCE_COMPOSITION,
     TARGET_SOURCE_MEMBER, extract_composition_info, is_composition_path,
-    iter_spec, spec_group_names, unknown_spec_children,
+    iter_spec, platform_composition_message, spec_group_names,
+    unknown_spec_children,
 )
 
 # <Target formatType> values AutoMap parses (FormatInfo.FormatType; case-sensitive)
@@ -612,11 +614,13 @@ def validate_composition_destination(info: dict) -> ValidationResult:
         seen[name] = True
 
         action = (setting['action'] or '').strip()
-        if action not in (ACTION_FOLDER, ACTION_S3):
+        if action not in INLINE_ACTIONS:
             return result.fail_check(
                 f"Inline destination definition '{name}' uses the action "
-                f"'{action}'. Only folder ('file') and Amazon S3 ('s3') "
-                "definitions may be embedded in job files")
+                f"'{action}'. {INLINE_ACTION_MESSAGE}")
+
+        if action == ACTION_PLATFORM and name == destination['name']:
+            return result.fail_check(platform_composition_message(name))
 
     if destination['deploySettings'] and destination['name'] not in seen:
         result.add_warning(

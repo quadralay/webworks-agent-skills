@@ -40,6 +40,12 @@ Newest first. Every version or build a marker names has an entry here (`scripts/
 
 Not yet released.
 
+**AutoMap and deployment** (see the automap skill's `references/composition-jobs.md`):
+
+- WebWorks Platform deploy destinations (`Action="platform"`), allowed in job files, `--deploysettings` files and workspaces, and not in compositions. The token comes from `WEBWORKS_PLATFORM_TOKEN` or the running Windows user's saved connection. `--dryrun` makes them dry.
+- An undefined destination, or a target with none, logs its own message on the AutoMap and Express command lines, in place of `Cannot find the deploy setting "<name>" in preferences.`
+- The `--dryrun` compose lines name the destination without its type.
+
 **Input adapters:**
 
 - Markdown adapter: variable names may contain `-` (`$product-name;`), and a list item's indented continuation paragraph is substituted; tab-indented code blocks are no longer substituted (see the markdown-integration skill's `references/integration-patterns.md`)
