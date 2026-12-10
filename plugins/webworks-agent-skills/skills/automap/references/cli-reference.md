@@ -55,10 +55,10 @@ Exactly one file argument. With none, or more than one, the CLI prints `No job o
 | `-q`, `--quiet` | Drop the engine's info progress from the console and job log; warnings, errors, and CLI milestones stay. `generate.log` keeps full detail. A quiet run logs `Suppressing build progress messages ...` once. Combined with a job's `verboseLogging="False"`: either one quiets the run. (2026.1+) |
 | `--deployscope=<everything\|groups\|shell>` | Override every target's deploy scope (any case; an unknown value is ignored). No effect on a `.wacj`. (2026.1+) |
 | `--destination=<name>` | Deploy every built target to this named destination. Logs `Destination override (--destination): deploying target "<t>" to "<name>".` when the name differs. (2026.1+) |
-| `--deploysettings=<file>` | Inline destination definitions file (`deploy.prefs` entry schema, `file`/`s3` only). A load failure exits 1 before any build. (2026.1+) |
-| `--dryrun` | Make every deployment in the run dry. No switch forces a dry destination live. (2026.1+) |
+| `--deploysettings=<file>` | Inline destination definitions file (`deploy.prefs` entry schema; `file`, `s3`, and `platform` (2027.1+) only). A load failure exits 1 before any build. (2026.1+) |
+| `--dryrun` | Make every deployment in the run dry: Amazon S3 and WebWorks Platform (2027.1+) destinations report what they would deploy and change nothing; other destinations skip deployment. No switch forces a dry destination live. (2026.1+) |
 
-Destination resolution, deploy scope, S3, and dry-run behavior: [composition-jobs.md](./composition-jobs.md). How each option behaves on a `.wacj`: [composition-jobs.md](./composition-jobs.md#cli-options-on-a-wacj).
+Destination resolution, deploy scope, S3, WebWorks Platform (`WEBWORKS_PLATFORM_TOKEN`), and dry-run behavior: [composition-jobs.md](./composition-jobs.md). How each option behaves on a `.wacj`: [composition-jobs.md](./composition-jobs.md#cli-options-on-a-wacj).
 
 ## Workspace Commands (2026.1.4785+)
 
@@ -74,6 +74,19 @@ Destination resolution, deploy scope, S3, and dry-run behavior: [composition-job
 - `--listworkspaces` prints `name<TAB>jobs folder<TAB>staging folder`, one line per named workspace, and nothing else. Default isn't listed.
 - Exit 0 on success or no change, 1 when refused. Errors without a change: a file argument (`The workspace options run on their own, without a job or project file: <args>`), two commands at once, or `--workspacejobs`/`--workspacestaging`/`--replaceworkspace` without `--addworkspace`.
 - The list is `Workspaces.prefs` in `%ProgramData%\WebWorks\ePublisher AutoMap\<version>\`, machine-wide. A change locks `Workspaces.prefs.lock` and gives up after 10 seconds (`Another program is changing the workspace list "<path>". Try again in a moment.`). Don't edit it by hand. Workspace destinations live in `automap-workspace.xml` in the jobs folder ([composition-jobs.md](./composition-jobs.md#destinations)).
+
+## Format Pack Command (2027.1+)
+
+```text
+--installformatpack=<zip file>
+```
+
+- Installs a format pack from its zip file, so that projects can build with it. What a pack is and how a project's `FormatVersion` selects one: the epublisher skill's `references/file-resolver-guide.md` § Format Version.
+- Runs alone, with no version banner and no license refresh. A job or project file or a workspace option with it is refused (`--installformatpack runs on its own, without a job or project file and without a workspace option.`). Run `WebWorks.Automap.exe` directly: `Invoke-Automap.ps1` stops without a project or job file.
+- Needs administrator rights (`Installing a format pack needs administrator rights. Run this command as an administrator.`). Only administrators can change `%ProgramData%\WebWorks\ePublisher\Format Packs`, and ePublisher doesn't use the packs in that folder if other users can change it. Never create or fill the folder by hand.
+- A pack that holds only the files that differ from its base needs the base installed first (`Format pack <version> holds only the files that differ from its base, format pack <base>, which is not installed on this computer. Install format pack <base> first.`).
+- Every file is checked against the pack's manifest (size and SHA-256) before the pack's folder is put in place. A failed install leaves nothing behind.
+- Prints `Installed format pack <version>: <folder>`, or `Format pack <version> is already installed; nothing changed.` An installed pack that no longer matches the pack file is replaced. Exit 0 on success or no change, 1 on an error.
 
 ## Exit Codes (native)
 
@@ -100,8 +113,8 @@ The wrapper's own codes and how it maps native codes are in SKILL.md.
 - **Job Info > Build options**: Skip reports and Verbose logging, stored in `<Options>`.
 - **File > Workspace** switches workspaces; **Manage Workspaces...** edits them. The CLI commands change the same list, and the Administrator re-reads it when either opens.
 - **Edit > Deploy Destinations...** (also on the toolbar, beside a target's **Deploy to** list, and in the composition editor) opens one dialog with two tabs:
-  - **Workspace**: `automap-workspace.xml`, Folder and Amazon S3 only, no credentials. Every job in the workspace can use these destinations, on any machine.
-  - **Local**: `deploy.prefs` in `%LOCALAPPDATA%\WebWorks\ePublisher Platform\<version>\`, one per Windows user, shared with Designer and Express. A task running under another account doesn't see it. **Copy to Workspace** copies a Folder or S3 entry to the Workspace tab.
+  - **Workspace**: `automap-workspace.xml`, Folder, Amazon S3, and WebWorks Platform (2027.1+) only, no credentials. Every job in the workspace can use these destinations, on any machine.
+  - **Local**: `deploy.prefs` in `%LOCALAPPDATA%\WebWorks\ePublisher Platform\<version>\`, one per Windows user, shared with Designer and Express. A task running under another account doesn't see it. **Copy to Workspace** copies a Folder, S3, or WebWorks Platform (2027.1+) entry to the Workspace tab.
   - The Administrator no longer writes destinations into job files. A job's existing `<DeploySettings>` entries are shown on the **Job Deploy Destinations** page with **Move to Workspace**.
   - A WebWorks Platform destination's **Deployment Type** names its organization: `WebWorks Platform: <organization>`, then `, <host>` when its address isn't `https://platform.webworks.com`, then `, not connected` when `WEBWORKS_PLATFORM_TOKEN` is unset and this Windows user has no saved connection to that address and organization. A target's **Deploy to** list shows `<name> (<that text>)`, with `, local` or `, this job` before the closing parenthesis for a local or job destination. (2027.1+)
 - **Job > Preview Output in Browser** (beside **Explore Output**) lists one entry per deploying target. A target that isn't generated shows *(not generated)*.
@@ -118,3 +131,4 @@ The wrapper's own codes and how it maps native codes are in SKILL.md.
 - Tasks are named by job name, so same-named jobs in different workspaces share one task. **Run** repoints the task to the job being run: silently when the task has no triggers, after a warning when it does. The jobs list shows `The scheduled task 'waj <job name>' runs another job file: <path>`.
 - With x86 and x64 installs side by side, a task keeps the launcher path of the install that created it. The **Schedule...** dialog edits the task's actions. The job log's `Running ... version` line shows which install ran.
 - To schedule a project that has no job, schedule a script that calls the wrapper and exits with its exit code.
+- A task that deploys to a WebWorks Platform destination needs `WEBWORKS_PLATFORM_TOKEN` in its environment unless it runs as the Windows user who connected on that computer (2027.1+). See [composition-jobs.md](./composition-jobs.md#webworks-platform-20271).

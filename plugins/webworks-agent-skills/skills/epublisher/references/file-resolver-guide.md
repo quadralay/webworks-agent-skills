@@ -106,8 +106,13 @@ The `<Project>` element carries `RuntimeVersion` and `FormatVersion`:
 - `RuntimeVersion` is rewritten on every save with the saving application's version. It does not select format files.
 - `FormatVersion="{Current}"` uses the running installation's `Formats\` library.
 - Any other value (e.g. `FormatVersion="2020.2"`) uses that version's side-by-side installation's `Formats\` library, falling back to the current one if that version isn't installed.
+- Installed format packs come first (2027.1+). A format pack is the format files and adapter content of one build of a Base Format Version, named by that build (`2026.1.4788`) and installed as a complete folder, `%ProgramData%\WebWorks\ePublisher\Format Packs\<pack version>\` with `Formats\`, `Adapters\`, and `manifest.json`.
+  - A Base Format Version (`FormatVersion="2026.1"`) builds with its newest installed pack. With no installed pack of that version, the side-by-side library applies as above.
+  - A pack version (`FormatVersion="2026.1.4788"`) builds with exactly that pack. When the pack isn't installed, or needs a newer ePublisher build, nothing is generated and the log names the pack (`The project uses format pack <version>, which is not installed on this computer. Install the format pack, or change the project's Base Format Version.`).
+  - `generate.log` names the pack in use: `Using format pack <version>.`
+  - AutoMap's `--installformatpack` installs a pack (automap skill, `references/cli-reference.md`).
 
-Copy override sources from the library the project actually builds with: the current installation for `{Current}`, otherwise the installation named by `FormatVersion`. `scripts/parse-targets.py --version <project>` prints `FormatVersion`, or `RuntimeVersion` when it is `{Current}`. A file copied from a different version may reference templates, parameters, or SCSS variables that don't exist in the library the project builds with.
+Copy override sources from the library the project actually builds with: the current installation for `{Current}`, the installed pack's `Formats\` folder when the project builds with a pack from the Format Packs folder (2027.1+), otherwise the installation named by `FormatVersion`. `scripts/parse-targets.py --version <project>` prints `FormatVersion`, or `RuntimeVersion` when it is `{Current}`. A file copied from a different version may reference templates, parameters, or SCSS variables that don't exist in the library the project builds with.
 
 ## Page Template Assets (`wwpage:attribute-src`)
 

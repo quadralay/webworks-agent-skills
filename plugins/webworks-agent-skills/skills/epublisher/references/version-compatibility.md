@@ -40,13 +40,24 @@ Newest first. Every version or build a marker names has an entry here (`scripts/
 
 Not yet released.
 
+**AutoMap and deployment** (see the automap skill's `references/composition-jobs.md`):
+
+- WebWorks Platform deploy destinations (`Action="platform"`), allowed in job files, `--deploysettings` files and workspaces, and not in compositions. The token comes from `WEBWORKS_PLATFORM_TOKEN` or the running Windows user's saved connection. `--dryrun` makes them dry.
+- An undefined destination, or a target with none, logs its own message on the AutoMap and Express command lines, in place of `Cannot find the deploy setting "<name>" in preferences.`
+- The `--dryrun` compose lines name the destination without its type.
+- WebWorks Platform destinations: destination lists name the organization, and `WEBWORKS_PLATFORM_TOKEN` may hold a token per organization, separated by `;` (see the automap skill's `references/cli-reference.md`)
+
+**Formats:**
+
+- Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack, or a pack version such as `2026.1.4788` (see `file-resolver-guide.md` § Format Version).
+
 **Input adapters:**
 
 - Markdown adapter: variable names may contain `-` (`$product-name;`), and a list item's indented continuation paragraph is substituted; tab-indented code blocks are no longer substituted (see the markdown-integration skill's `references/integration-patterns.md`)
 
 **AutoMap:**
 
-- WebWorks Platform destinations: destination lists name the organization, and `WEBWORKS_PLATFORM_TOKEN` may hold a token per organization, separated by `;` (see the automap skill's `references/cli-reference.md`)
+- `--installformatpack=<zip file>` installs a format pack (see the automap skill's `references/cli-reference.md`).
 
 ### ePublisher 2026.1
 

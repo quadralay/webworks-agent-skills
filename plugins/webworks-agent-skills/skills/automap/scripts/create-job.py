@@ -59,12 +59,13 @@ from xml.dom import minidom
 # tool shares one definition of the composition element vocabulary.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.wacj import (  # noqa: E402
-    ACTION_FOLDER, ACTION_S3, COMPOSITION_EXTENSION, COMPOSITION_ROOT,
+    ACTION_PLATFORM, COMPOSITION_EXTENSION, COMPOSITION_ROOT,
     DEPLOY_ACTION_ATTR, DEPLOY_CONFIGURATION_ELEMENT, DEPLOY_SETTING_ELEMENT,
     DEPLOY_SETTING_NAME_ATTR, DEPLOY_SETTINGS_ELEMENT, DESTINATION_ELEMENT,
-    GROUP_ELEMENT, JOB_ELEMENT, JOBS_ELEMENT, MEMBER_EXTENSIONS,
-    MERGE_SETTINGS_ELEMENT, MODE_CUSTOM, MODE_CUSTOM_INCLUDE_NEW, ROLE_INFER,
-    ROLES, TOC_ELEMENT,
+    GROUP_ELEMENT, INLINE_ACTION_MESSAGE, INLINE_ACTIONS, JOB_ELEMENT,
+    JOBS_ELEMENT, MEMBER_EXTENSIONS, MERGE_SETTINGS_ELEMENT, MODE_CUSTOM,
+    MODE_CUSTOM_INCLUDE_NEW, ROLE_INFER, ROLES, TOC_ELEMENT,
+    platform_composition_message,
 )
 
 # Exit codes
@@ -396,11 +397,12 @@ def validate_composition_config(config: dict) -> list[str]:
             errors.append(f"Duplicate inline destination definition '{name}'")
         seen.add(name)
         action = (setting.get('action') or '').strip()
-        if action not in (ACTION_FOLDER, ACTION_S3):
+        if action not in INLINE_ACTIONS:
             errors.append(
                 f"Inline destination definition '{name}' uses the action "
-                f"'{action}'. Only folder ('file') and Amazon S3 ('s3') "
-                "definitions may be embedded in job files")
+                f"'{action}'. {INLINE_ACTION_MESSAGE}")
+        elif action == ACTION_PLATFORM and name == (destination.get('name') or '').strip():
+            errors.append(platform_composition_message(name))
 
     errors.extend(_validate_spec_nodes(
         config.get('mergeSettings', {}).get('spec', [])))
