@@ -112,7 +112,7 @@ Key rules (details in `references/job-file-guide.md`):
 
 | Read | When |
 |------|------|
-| `references/cli-reference.md` | Native options and syntax, input files, native exit codes, logs and markers, installation and registry, workspace commands, Administrator-only features, scheduling |
+| `references/cli-reference.md` | Native options and syntax, input files, native exit codes, logs and markers, installation and registry, workspace commands, the format pack command, Administrator-only features, scheduling |
 | `references/job-file-guide.md` | `.waj` elements and attributes, origin modes, staging folder, overrides, Merge Settings, build options, scripts, job errors |
 | `references/composition-jobs.md` | `.wacj` grammar, federated vs. derivative members, output target selection, deploy scope, destination resolution, S3/CloudFront, `--dryrun`, compose errors |
 

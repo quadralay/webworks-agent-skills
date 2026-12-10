@@ -74,7 +74,7 @@ $script:ProjectExtensionPattern = '\.(wep|wrp|wrtp|waj|wacj|wxsp)$'
 $script:DefaultStagingRoot = Join-Path $env:USERPROFILE 'Documents\WebWorks ePublisher AutoMap\Staging'
 
 # The options that make an AutoMap run a workspace command (2026.1+), as the
-# CLI decides it in AutomapCLI.IsWorkspaceCommand: any of these as "--name"
+# CLI lists them in AutomapCLI.sWorkspaceOptions: any of these as "--name"
 # or "--name=value", matched case-sensitively.
 $script:WorkspaceOptionNames = @(
     'addworkspace', 'workspacejobs', 'workspacestaging', 'replaceworkspace',
