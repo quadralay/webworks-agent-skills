@@ -44,6 +44,10 @@ Not yet released.
 
 - Markdown adapter: variable names may contain `-` (`$product-name;`), and a list item's indented continuation paragraph is substituted; tab-indented code blocks are no longer substituted (see the markdown-integration skill's `references/integration-patterns.md`)
 
+**AutoMap:**
+
+- WebWorks Platform destinations: destination lists name the organization, and `WEBWORKS_PLATFORM_TOKEN` may hold a token per organization, separated by `;` (see the automap skill's `references/cli-reference.md`)
+
 ### ePublisher 2026.1
 
 The latest released version, and the one to recommend for an upgrade.
