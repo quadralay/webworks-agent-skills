@@ -49,7 +49,7 @@ Not yet released.
 
 **Formats:**
 
-- Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack (the project follows it), or a pack version such as `2026.1.4788` (the project is pinned). Designer's Project Settings lists the installed packs, and Designer asks before a project whose `RuntimeVersion` is not the running version moves to the running version's formats. Before `FormatVersion` changes, Designer's Override Check lists the overrides whose format file differs between the two sets of formats (see `file-resolver-guide.md` § Format Version).
+- Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack (the project follows it), or a pack version such as `2026.1.4788` (the project is pinned). Designer's Project Settings lists the installed packs, and Designer asks before a project whose `RuntimeVersion` is not the running version moves to the running version's formats. Before `FormatVersion` changes, Designer's Override Check lists the overrides whose format file differs between the two sets of formats. A project records the formats it was last generated with (`GeneratedFormatVersion`), and Designer offers to pin a project with format overrides when the pack it follows is another one (see `file-resolver-guide.md` § Format Version).
 
 **Input adapters:**
 
