@@ -131,12 +131,13 @@ A destination name resolves in this order (first hit wins; an inline definition 
 </DeploySettings>
 ```
 
-- The schema is the `deploy.prefs` entry schema. Only `Action="file"` and `Action="s3"` are allowed in job files, `--deploysettings` files, and `automap-workspace.xml`. Any other action fails at load, before any build: `Inline destination definition '<n>' in <source> uses the action '<a>'. Only folder ('file') and Amazon S3 ('s3') definitions may be embedded in job files.`
+- The schema is the `deploy.prefs` entry schema. Job files, `--deploysettings` files, and `automap-workspace.xml` allow `Action="file"`, `Action="s3"`, and `Action="platform"` ([WebWorks Platform](#webworks-platform-20271), 2027.1+). Any other action fails at load, before any build: `Inline destination definition '<n>' in <source> uses the action '<a>'. Only Folder ('file'), WebWorks Platform ('platform') and Amazon S3 ('s3') definitions may be embedded in job files.` (2027.1+), or `... Only folder ('file') and Amazon S3 ('s3') definitions may be embedded in job files.` (through 2026.1).
 - `-d`/`--deployfolder` bypasses names. `--destination=<name>` replaces every built target's destination name, then resolves it as above. It is ignored when `-d` is given.
 - An unreadable `automap-workspace.xml` stops the run.
 - Log lines: `Destination '<name>' resolved from <source>.`, where source is the composition job's inline definitions, the `--deploysettings` file `'<path>'`, the workspace settings file `'<path>'`, or the workspace deploy settings file `'<path>'`. **No line means `deploy.prefs`.**
 - When an inline or `--deploysettings` definition differs from a same-named `deploy.prefs` entry, the run warns: `Inline destination definition '<n>' (from <source>) shadows a different definition of the same name in deploy.prefs; using the inline definition.` Shadowing a workspace entry is silent.
 - An undefined name on a `.wacj` is an error before any member build: `Destination '<name>' is not defined in deploy.prefs, the workspace settings, the --deploysettings overlay, or inline in the composition job.` On a target build, a deploy failure is an error and makes the exit status non-zero. A deploy failure warns and exits 0 (through 2025.1).
+- On a target build, a failed deploy logs `Deployment failed.` and then the reason. An undefined name: `Deploy destination "<name>" is not defined in deploy.prefs, the job file or its workspace. Define it in one of them, or choose another deploy destination for the output target.` A target with no destination: `Output target "<t>" has no deploy destination. Choose one under Deploy to, in the project's Target Settings or in the AutoMap job.` (2027.1+). Both read `Cannot find the deploy setting "<name>" in preferences.` (through 2026.1).
 
 ## Amazon S3 and CloudFront
 
@@ -147,16 +148,37 @@ An S3 destination stores a bucket URI (`s3://bucket` or `s3://bucket/prefix`), a
 - `knowledge-*.zip` files are never uploaded.
 - An S3 compose downloads the shell record, the compose surface, and each parcel's records and `sitemap-pages.xml` into `<.wacj folder>\.compose-staging\<name>\`. It composes there, then uploads what changed.
 
+## WebWorks Platform (2027.1+)
+
+A WebWorks Platform destination deploys an output target's output to an organization on the WebWorks Platform as an Output, and in the same deploy sends the target's Knowledge Files to the Assistant the target names. It stores no token, so job files and workspaces may define it:
+
+```xml
+<DeploySetting Name="Hosted" Action="platform">
+  <Configuration Value="https://platform.webworks.com" Organization="org_…" />
+</DeploySetting>
+```
+
+- `Value` is the Platform's address; empty means `https://platform.webworks.com`. `Organization` is the organization's id; without it, the deploy goes to the organization of the token in use. `DryRun="true"` makes the destination dry.
+- **Token.** `WEBWORKS_PLATFORM_TOKEN` is used when it is set. Otherwise the deploy uses the connection saved for the Windows user that runs AutoMap, created with **Connect** in the destination's dialog and approved in the browser. A saved connection belongs to the user who connected, on that computer. A scheduled task, service, or CI build that runs under another account can't see it and can't approve a browser prompt: set `WEBWORKS_PLATFORM_TOKEN` in its environment. Never print or log the token.
+- Neither available: `Not connected to WebWorks Platform. Use Connect, or set WEBWORKS_PLATFORM_TOKEN.` A rejected variable: `The WebWorks Platform refused the token in WEBWORKS_PLATFORM_TOKEN: it is invalid or has been revoked. Update WEBWORKS_PLATFORM_TOKEN with a current token.` A rejected saved connection: `The WebWorks Platform refused the saved connection to <org>: it is invalid or has been revoked. Use Connect to connect again.` A token of another organization: `The deploy destination on <url> is for the organization <id>, but the token in use belongs to "<name>" (<id>). ...`
+- Each deploy replaces the whole Output, so deploy scope doesn't apply (`The WebWorks Platform destination deploys the whole output; the deploy scope (<scope>) does not apply.`), and Clean (`-l`, `cleanOutput`) does nothing (`Nothing to clean on the WebWorks Platform: each deploy replaces the whole Output.`). Only files the Platform doesn't already have are uploaded.
+- A deploy logs `WebWorks Platform at <url>: organization "<name>" (<id>), connection "<c>"`, with `, token from WEBWORKS_PLATFORM_TOKEN` when the variable is used, then `Deploying <n> file(s) and <k> Knowledge archive(s), <size> in all, to the WebWorks Platform.`, `Uploaded <i> of <n> file(s).`, and `The deploy is live at <url> (<visibility>): <u> file(s) uploaded, <r> reused.`
+- Knowledge Files, after the live line: `The Knowledge Files are queued for the Assistant.`, `The Assistant already has these Knowledge Files.`, `The Knowledge Files were not sent to an Assistant: the Output has no linked Assistant, or a newer deploy replaced this one.`, `The Knowledge Files are on their way to the Assistant; ...`, or the warning `The Assistant did not take the Knowledge Files (<state>). The Output's page on the WebWorks Platform says why.`
+- A failed deploy logs `Deployment failed.` with the reason, is an error (exit 1), and leaves the live Output unchanged. A deploy it had opened is cancelled: `Cancelled deploy <id> on the WebWorks Platform; the live Output is unchanged.`
+- A composition can't compose against it: `Destination '<n>' (WebWorks Platform) is not supported for composition; composition supports Folder and Amazon S3 destinations.`
+
 ## Dry Run
 
-The destination's **Dry run** setting makes every run print its DELETE/PUT/INVALIDATE operations without calling AWS. `--dryrun` forces that for one run; no switch forces a dry destination live. On a target build, `--dryrun` makes an S3 destination dry and skips other transports: `Dry run (--dryrun): skipping deployment of target "<t>" to "<d>" (the '<action>' transport has no dry-run support).`
+The destination's **Dry run** setting makes every run report what it would deploy and change nothing: an S3 destination prints its DELETE/PUT/INVALIDATE operations without calling AWS. `--dryrun` forces that for one run; no switch forces a dry destination live. On a target build, `--dryrun` makes S3 and WebWorks Platform (2027.1+) destinations dry and skips other transports: `Dry run (--dryrun): skipping deployment of target "<t>" to "<d>" (the '<action>' transport has no dry-run support).`
+
+A dry WebWorks Platform deploy (2027.1+) still needs a token: it checks the token and the organization, then prints `Dry run: would deploy output target "<t>" as an Output of "<org>": <n> file(s), <size>; nothing is opened or uploaded.` and, per Knowledge archive, `Dry run: would send Knowledge archive <file> (<size>) to the Assistant <id>.`
 
 On a `.wacj`, member builds run with `--dryrun`, and then:
 
 | Destination | Compose |
 |-------------|---------|
-| Amazon S3 | `Dry run (--dryrun): forcing S3 destination '<n>' dry for this run.` GETs print `(skipped: dry run)`, so nothing is downloaded: the compose runs on whatever a previous live run left in `.compose-staging`. With no previous live run there's no shell record, and the run fails. |
-| Folder or other | `Dry run (--dryrun): destination '<n>' is composed in place (the '<action>' transport has no dry-run support); skipping the compose.` Exit 0. |
+| Amazon S3 | `Dry run (--dryrun): forcing destination '<n>' dry for this run.` (2027.1+), `... forcing S3 destination '<n>' dry for this run.` (through 2026.1). GETs print `(skipped: dry run)`, so nothing is downloaded: the compose runs on whatever a previous live run left in `.compose-staging`. With no previous live run there's no shell record, and the run fails. |
+| Folder or other | `Dry run (--dryrun): destination '<n>' has no dry-run support (the '<action>' transport); skipping the compose.` (2027.1+), `... destination '<n>' is composed in place (the '<action>' transport has no dry-run support); skipping the compose.` (through 2026.1). Exit 0. |
 
 So a dry run checks member selection, member builds, and destination resolution. To rehearse a folder compose, point a scratch destination at a copy of the folder and run for real.
 

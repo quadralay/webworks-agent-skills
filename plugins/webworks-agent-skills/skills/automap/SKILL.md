@@ -8,7 +8,8 @@ description: >
   (Stationery or project origin, per-target overrides, staging folder), or
   (2026.1+) running .wacj composition jobs, deploy scope, inline or workspace
   destinations, Amazon S3 / CloudFront deploys, --dryrun, and AutoMap
-  workspace commands.
+  workspace commands, or (2027.1+) WebWorks Platform deploys and
+  WEBWORKS_PLATFORM_TOKEN.
 ---
 
 # automap
@@ -114,7 +115,7 @@ Key rules (details in `references/job-file-guide.md`):
 |------|------|
 | `references/cli-reference.md` | Native options and syntax, input files, native exit codes, logs and markers, installation and registry, workspace commands, Administrator-only features, scheduling |
 | `references/job-file-guide.md` | `.waj` elements and attributes, origin modes, staging folder, overrides, Merge Settings, build options, scripts, job errors |
-| `references/composition-jobs.md` | `.wacj` grammar, federated vs. derivative members, output target selection, deploy scope, destination resolution, S3/CloudFront, `--dryrun`, compose errors |
+| `references/composition-jobs.md` | `.wacj` grammar, federated vs. derivative members, output target selection, deploy scope, destination resolution, S3/CloudFront, WebWorks Platform and `WEBWORKS_PLATFORM_TOKEN`, `--dryrun`, deploy and compose errors |
 
 Related skills: **epublisher** (project files, target names, version gates in `references/version-compatibility.md`), **markdown-integration** (Markdown++ sources), **reverb2** (Reverb output, composed-site layout), **pdf-xslfo** (PDF - XSL-FO build failures).
 
@@ -128,6 +129,8 @@ Related skills: **epublisher** (project files, target names, version gates in `r
 | `Target "<name>" is not defined by the job's stationery ...` | Resave the Stationery with that target, or rename or remove the job target |
 | No output next to the `.waj` | It's in the staging folder (see Results) |
 | `Another AutoMap process is already processing this job.` | The same job is running (scheduled task?) |
+| `Deploy destination "<name>" is not defined in deploy.prefs, the job file or its workspace. ...` or `Output target "<t>" has no deploy destination. ...` (2027.1+); `Cannot find the deploy setting "<name>" in preferences.` (through 2026.1) | Define the destination where this run can see it, or set the target's destination. `references/composition-jobs.md` § Destinations. |
+| `Not connected to WebWorks Platform. Use Connect, or set WEBWORKS_PLATFORM_TOKEN.` (2027.1+) | No token for this Windows user. A scheduled task, service, or CI run sets `WEBWORKS_PLATFORM_TOKEN` in its environment. `references/composition-jobs.md` § WebWorks Platform. |
 | `Another process is holding '<file>' open: <reason> Attempt <n> of <m> failed; retrying.` (warning) | Another process (often a virus scanner or indexer) held a file ePublisher was writing. Harmless unless the retries run out. |
 | `Unable to replace '<file>' after <n> attempts because another process kept it open. ...` | Exclude that folder from real-time virus scanning, search indexing, or backup. |
 | `The ePublisher conversion macros did not run in Microsoft Word.` (warning) | Security policy blocked `wwdoc.dotm`, for example the Defender attack surface reduction rule "Block Win32 API calls from Office macros". IT checks Defender block events for `wwdoc.dotm` (ePublisher Silent Installation Guide, attack surface reduction section). |
