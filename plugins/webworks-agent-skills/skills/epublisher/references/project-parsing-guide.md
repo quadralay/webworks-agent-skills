@@ -21,8 +21,9 @@ Element and attribute reference for ePublisher project files (`.wep`, `.wrp`, `.
 ```
 
 - `RuntimeVersion` / `FormatVersion`: see `file-resolver-guide.md` § Format Version.
+- `GeneratedFormatVersion` (optional) (2027.1+): the formats the project was last generated with. See `file-resolver-guide.md` § Format Version.
 - `IdentityRoot` (optional): see [Identity paths](#identity-paths-automap-staged-projects).
-- Save as Stationery (`.wxsp`) omits `ProjectID`, `ChangeID`, `IdentityRoot`, `<Origin>`, `<Groups>`, `<ProjectSettings>`, every `<MergeSettings>` and `<DocumentConfigurations>`, and the `ChangeID` on configurations and rules.
+- Save as Stationery (`.wxsp`) omits `ProjectID`, `ChangeID`, `GeneratedFormatVersion`, `IdentityRoot`, `<Origin>`, `<Groups>`, `<ProjectSettings>`, every `<MergeSettings>` and `<DocumentConfigurations>`, and the `ChangeID` on configurations and rules.
 
 ### IDs
 
