@@ -40,6 +40,8 @@ py -3 scripts/audit-overrides.py <command> --project <file.wep> [--install-root 
 
 Upgrade order: `enumerate` → `cleanup` → `discover` → `audit` → `drift` → `reconcile` (dry run) → `reconcile --apply`. Then rebuild with the automap skill.
 
+Designer's Override Check (2027.1+) lists the overrides a `FormatVersion` change affects when the change is made in Project Settings, but merges nothing (epublisher skill, `references/file-resolver-guide.md` § Format Version). Run `drift` and `reconcile` to merge them.
+
 `audit` flags to act on: `POSITIVE DRIFT suspect` (25+ baseline lines missing from the override), `UNANNOTATED` (override-only lines without a marker), `BUILD-BREAK RISK` (baseline SCSS variable missing from the override), `INCOMPLETE TEMPLATE` / dead partial (net-new SCSS partial no override imports), `NEGATIVE DRIFT` (unannotated `wwpage:attribute-*` value the baseline doesn't define).
 
 ## Baseline
