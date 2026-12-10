@@ -75,6 +75,19 @@ Destination resolution, deploy scope, S3, WebWorks Platform (`WEBWORKS_PLATFORM_
 - Exit 0 on success or no change, 1 when refused. Errors without a change: a file argument (`The workspace options run on their own, without a job or project file: <args>`), two commands at once, or `--workspacejobs`/`--workspacestaging`/`--replaceworkspace` without `--addworkspace`.
 - The list is `Workspaces.prefs` in `%ProgramData%\WebWorks\ePublisher AutoMap\<version>\`, machine-wide. A change locks `Workspaces.prefs.lock` and gives up after 10 seconds (`Another program is changing the workspace list "<path>". Try again in a moment.`). Don't edit it by hand. Workspace destinations live in `automap-workspace.xml` in the jobs folder ([composition-jobs.md](./composition-jobs.md#destinations)).
 
+## Format Pack Command (2027.1+)
+
+```text
+--installformatpack=<zip file>
+```
+
+- Installs a format pack from its zip file, so that projects can build with it. What a pack is and how a project's `FormatVersion` selects one: the epublisher skill's `references/file-resolver-guide.md` § Format Version.
+- Runs alone, with no version banner and no license refresh. A job or project file or a workspace option with it is refused (`--installformatpack runs on its own, without a job or project file and without a workspace option.`). Run `WebWorks.Automap.exe` directly: `Invoke-Automap.ps1` stops without a project or job file.
+- Needs administrator rights (`Installing a format pack needs administrator rights. Run this command as an administrator.`). Only administrators can change `%ProgramData%\WebWorks\ePublisher\Format Packs`, and ePublisher doesn't use the packs in that folder if other users can change it. Never create or fill the folder by hand.
+- A pack that holds only the files that differ from its base needs the base installed first (`Format pack <version> holds only the files that differ from its base, format pack <base>, which is not installed on this computer. Install format pack <base> first.`).
+- Every file is checked against the pack's manifest (size and SHA-256) before the pack's folder is put in place. A failed install leaves nothing behind.
+- Prints `Installed format pack <version>: <folder>`, or `Format pack <version> is already installed; nothing changed.` An installed pack that no longer matches the pack file is replaced. Exit 0 on success or no change, 1 on an error.
+
 ## Exit Codes (native)
 
 | Code | Meaning |
