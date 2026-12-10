@@ -45,6 +45,7 @@ Not yet released.
 - WebWorks Platform deploy destinations (`Action="platform"`), allowed in job files, `--deploysettings` files and workspaces, and not in compositions. The token comes from `WEBWORKS_PLATFORM_TOKEN` or the running Windows user's saved connection. `--dryrun` makes them dry.
 - An undefined destination, or a target with none, logs its own message on the AutoMap and Express command lines, in place of `Cannot find the deploy setting "<name>" in preferences.`
 - The `--dryrun` compose lines name the destination without its type.
+- WebWorks Platform destinations: destination lists name the organization, and `WEBWORKS_PLATFORM_TOKEN` may hold a token per organization, separated by `;` (see the automap skill's `references/cli-reference.md`)
 
 **Formats:**
 
