@@ -144,7 +144,7 @@ Assert-Contains 'validate-job warns on the unused MergeSettings title' 'not used
 Assert-Contains 'validate-job warns on an ignored element' '<Parcel> under <MergeSettings> is ignored' $result.Output
 Assert-Contains 'validate-job warns on duplicate groups' 'declared more than once' $result.Output
 Assert-Contains 'validate-job warns on the legacy spelling' 'pre-release spelling' $result.Output
-Assert-Contains 'validate-job rejects a disallowed inline action' "Only folder ('file') and Amazon S3 ('s3') definitions" $result.Output
+Assert-Contains 'validate-job rejects a disallowed inline action' "Only Folder ('file'), WebWorks Platform ('platform') and Amazon S3 ('s3') definitions" $result.Output
 
 # No <MergeSettings> at all is Automatic mode, not an omission.
 $result = Invoke-Tool -Tool 'parse-job.py' -Arguments @('--json', (Join-Path $invalid 'no-destination.wacj'))
@@ -250,6 +250,26 @@ try {
     Assert-Contains 'create-job names the empty member path' 'Member 1 path cannot be empty' $result.Output
     Assert-Contains 'create-job names the invalid role' "role 'middle' is invalid" $result.Output
     Assert-Contains 'create-job names the empty destination' 'Destination name cannot be empty' $result.Output
+
+    # A WebWorks Platform destination may be defined inline but cannot be composed against.
+    $platformConfig = @'
+{
+  "kind": "composition",
+  "name": "hosted",
+  "members": [ { "path": "shell.waj", "role": "shell" } ],
+  "destination": {
+    "name": "Hosted",
+    "deploySettings": [ { "name": "Hosted", "action": "platform",
+                          "configuration": { "Value": "https://platform.webworks.com" } } ]
+  }
+}
+'@
+    Set-Content -LiteralPath (Join-Path $temp 'platform.json') -Value $platformConfig -Encoding UTF8
+    $result = Invoke-Tool -Tool 'create-job.py' `
+        -Arguments @('--config', 'platform.json', '--output', 'platform.wacj', '-y') `
+        -WorkingDirectory $temp
+    Assert-Equal 'create-job rejects a Platform composition destination' 3 $result.ExitCode
+    Assert-Contains 'create-job names the composition refusal' "Destination 'Hosted' (WebWorks Platform) is not supported for composition" $result.Output
 }
 finally {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue

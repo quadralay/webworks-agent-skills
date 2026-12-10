@@ -40,6 +40,12 @@ Newest first. Every version or build a marker names has an entry here (`scripts/
 
 Not yet released.
 
+**AutoMap and deployment** (see the automap skill's `references/composition-jobs.md`):
+
+- WebWorks Platform deploy destinations (`Action="platform"`), allowed in job files, `--deploysettings` files and workspaces, and not in compositions. The token comes from `WEBWORKS_PLATFORM_TOKEN` or the running Windows user's saved connection. `--dryrun` makes them dry.
+- An undefined destination, or a target with none, logs its own message on the AutoMap and Express command lines, in place of `Cannot find the deploy setting "<name>" in preferences.`
+- The `--dryrun` compose lines name the destination without its type.
+
 **Formats:**
 
 - Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack, or a pack version such as `2026.1.4788` (see `file-resolver-guide.md` § Format Version).

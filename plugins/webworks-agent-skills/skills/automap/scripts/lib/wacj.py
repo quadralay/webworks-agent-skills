@@ -78,11 +78,24 @@ DEPLOY_CONFIGURATION_ELEMENT = 'Configuration'
 DEPLOY_SETTING_NAME_ATTR = 'Name'
 DEPLOY_ACTION_ATTR = 'Action'
 
-# Deployment actions. Only secret-free transports may be defined inline
-# (InlineDeploySettings.EnforcePolicy): folder and Amazon S3. Any other
-# action is rejected at parse time.
+# Deployment actions (Deployment/DeployTypes.cs). Only types that store no
+# secret may be defined inline (InlineDeploySettings.EnforcePolicy); any other
+# action is rejected at parse time. Composition supports folder and Amazon S3
+# only (ComposeDestination.Resolve). 'platform' is ePublisher 2027.1+.
 ACTION_FOLDER = 'file'
 ACTION_S3 = 's3'
+ACTION_PLATFORM = 'platform'
+INLINE_ACTIONS = (ACTION_FOLDER, ACTION_PLATFORM, ACTION_S3)
+
+INLINE_ACTION_MESSAGE = (
+    "Only Folder ('file'), WebWorks Platform ('platform') and Amazon S3 ('s3') "
+    "definitions may be embedded in job files")
+
+
+def platform_composition_message(name: str) -> str:
+    """The compose refusal for a WebWorks Platform destination."""
+    return (f"Destination '{name}' (WebWorks Platform) is not supported for "
+            "composition; composition supports Folder and Amazon S3 destinations")
 
 # Composition modes implied by <MergeSettings> (CompositionJob.Mode), named as
 # the Administrator's Merge Settings area names them:
