@@ -49,7 +49,7 @@ Not yet released.
 
 **Formats:**
 
-- Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack (the project follows it), or a pack version such as `2026.1.4788` (the project is pinned). Designer's Project Settings lists the installed packs, and Designer asks before a project whose `RuntimeVersion` is not the running version moves to the running version's formats. Before `FormatVersion` changes, Designer's Override Check lists the overrides whose format file differs between the two sets of formats. A project records the formats it was last generated with (`GeneratedFormatVersion`), and Designer offers to pin a project with format overrides when the pack it follows is another one (see `file-resolver-guide.md` § Format Version).
+- Format packs: a project's `FormatVersion` can name a Base Format Version, which builds with its newest installed pack (the project follows it), or a pack version such as `2026.1.4788` (the project is pinned). Designer's Project Settings lists the installed packs, and Designer asks before a project whose `RuntimeVersion` is not the running version moves to the running version's formats. Before `FormatVersion` changes, Designer's Override Check lists the overrides whose format file differs between the two sets of formats. A project records the formats it was last generated with (`GeneratedFormatVersion`), and Designer offers to pin a project with format overrides when the pack it follows is another one. An internal format pack, a test build that was not released, is named with `(internal)` and logs a warning at each generation (see `file-resolver-guide.md` § Format Version).
 - WebWorks Reverb 2.0: served help takes its Assistant and Platform address from `_ww/output.json` when a WebWorks Platform Output answers, so the Assistant ID is optional there; the AI tab stays hidden until the help has an Assistant; readers see one neutral line when it can't answer, with the reason in the console (see the reverb2 skill's `references/runtime-rendered-ui.md`).
 
 **Input adapters:**
@@ -58,7 +58,7 @@ Not yet released.
 
 **AutoMap:**
 
-- `--installformatpack=<zip file>` installs a format pack (see the automap skill's `references/cli-reference.md`).
+- `--installformatpack=<zip file>` installs a format pack and `--removeformatpack=<pack version>` removes one (see the automap skill's `references/cli-reference.md`).
 
 ### ePublisher 2026.1
 
