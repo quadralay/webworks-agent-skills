@@ -74,19 +74,18 @@ Sizing and cropping: `connect.scss`. Icon colors: `$assistant_avatar_background_
 
 ## Assistant load states (EPUB2966)
 
-The Assistant tab exists only when the target has Assistant generation on and an Assistant ID set (`connect.xsl`); otherwise no panel or `assistant.js` is emitted.
+The Assistant tab exists only when the target has Assistant generation on (`connect.xsl`); otherwise no panel or `assistant.js` is emitted. It also needs an Assistant ID set (through 2026.1).
 
-**Unavailable notice.** When the Platform refuses or can't be reached, the tab shows *Assistant Unavailable* instead of the chat. `Assistant_UnavailableMessage` picks the text:
+**Which Assistant and Platform (2027.1+).** Served help requests `_ww/output.json` beside the Connect page once per page load (`Assistant_LoadOutputSettings`: same origin, the page's cookies, abandoned after 10 seconds); `Assistant_IsLocalPreview` pages don't ask. Only a 200 JSON object whose `platform_url` is an https origin decides: `platform_url` replaces `ASSISTANT_API_BASE_URL`, a non-null `assistant_id` replaces the generated `#ai_assistant_id`, and a null one removes the AI tab. Any other answer (a WebWorks Platform Output answers; other hosts give a 404) leaves the generated ID and `https://platform.webworks.com`, and served help with no generated ID then removes the tab. The tab is hidden until the answer; the sidebar's first draw waits for it at most one second (`Connect.InitAssistantTab`), and a later answer only adds the tab.
 
-| Platform answer | Message |
-|-----------------|---------|
-| 403 with a message | The Platform's wording (e.g. not in deployment, domain not in its Origin Domains) |
-| 404 | "This assistant could not be found. The Assistant ID may be incorrect." |
-| Anything else, including network failure | "The assistant is unavailable right now." |
+**Unavailable notice.** When the Platform refuses or can't be reached, the tab shows *Assistant Unavailable* instead of the chat.
 
-`Assistant_ShowUnavailableState` uses existing classes: `ww_skin_assistant_loading_container`, `ww_skin_assistant_welcome_title`, `ww_skin_assistant_error_message`. The console has the detail.
+- (2027.1+) Readers see "The assistant is unavailable right now." for every load failure, and the same line in the chat when a send gets a 403. `Assistant_UnavailableReason` sends the reason to `console.error`, naming the Platform host: `No Assistant <id> exists on <host>.` (404), `<host> refused Assistant <id> for <site>: <Platform message>` (403: not in deployment, or origin not allowed), an answer that isn't an Assistant, another HTTP status, or `<host> could not be reached.` A local preview also shows the reason under the line. The loading and unavailable states are announced through one visually hidden `role="status"` region (`ww_skin_assistant_status`).
+- (through 2026.1) `Assistant_UnavailableMessage` picks the text: the Platform's wording for a 403, "This assistant could not be found. The Assistant ID may be incorrect." for a 404, and "The assistant is unavailable right now." otherwise.
 
-**Preview only.** On a `file:` page or a loopback host (`localhost`, `*.localhost`, `127.x.x.x`, `[::1]`, `0.0.0.0`; `Assistant_IsLocalPreview`), when the Platform fetch fails, the tab shows a placeholder marked "Preview only" that answers locally and sends nothing. The Platform serves an Assistant only to its Origin Domains, so this is expected in local browser tests; test the real Assistant from an Origin Domain.
+`Assistant_ShowUnavailableState` uses existing classes: `ww_skin_assistant_loading_container`, `ww_skin_assistant_welcome_title`, `ww_skin_assistant_error_message`.
+
+**Preview only.** On a `file:` page or a loopback host (`localhost`, `*.localhost`, `127.x.x.x`, `[::1]`, `0.0.0.0`; `Assistant_IsLocalPreview`), when there is no Assistant ID or the Platform fetch fails, the tab shows a placeholder marked "Preview only" that answers locally and sends nothing. A 404 shows the unavailable notice with its reason instead (2027.1+). The Platform serves an Assistant only to its Origin Domains, so this is expected in local browser tests; test the real Assistant from an Origin Domain.
 
 **Storage notice (EPUB3084, 2026.1.4787+).** When conversations can't be saved, "Conversations are not being saved in this browser." appears under the message box (`Assistant_RenderStorageNotice`; class `ww_skin_assistant_storage_notice`, styled in `connect.scss`). Before showing it, the runtime deletes and recreates (version 1) a conversation database that lacks its `threads` store, and waits at most 5 seconds for storage. The search cache (`idb-cache.js`) recovers the same way and disables itself for the session if opening takes over 5 seconds. Older output gets the repair only when regenerated.
 
