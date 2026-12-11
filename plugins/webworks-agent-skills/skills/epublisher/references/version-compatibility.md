@@ -46,6 +46,7 @@ Not yet released.
 - An undefined destination, or a target with none, logs its own message on the AutoMap and Express command lines, in place of `Cannot find the deploy setting "<name>" in preferences.`
 - The `--dryrun` compose lines name the destination without its type.
 - WebWorks Platform destinations: destination lists name the organization, and `WEBWORKS_PLATFORM_TOKEN` may hold a token per organization, separated by `;` (see the automap skill's `references/cli-reference.md`)
+- WebWorks Platform: the Platform address must be https; Designer and Express have **Target > Publish to WebWorks Platform...**, and the Output's Assistant link lives on the Platform (see the automap skill's `references/composition-jobs.md` § WebWorks Platform)
 
 **Formats:**
 
