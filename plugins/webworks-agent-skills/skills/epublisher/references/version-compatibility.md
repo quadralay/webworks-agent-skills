@@ -59,7 +59,7 @@ Not yet released.
 
 **AutoMap:**
 
-- `--installformatpack=<zip file>` installs a format pack and `--removeformatpack=<pack version>` removes one (see the automap skill's `references/cli-reference.md`).
+- `--installformatpack=<pack version or zip file>` installs a format pack, downloading a published pack when given its version, and `--removeformatpack=<pack version>` removes one (see the automap skill's `references/cli-reference.md`).
 
 ### ePublisher 2026.1
 
