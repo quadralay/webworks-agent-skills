@@ -102,7 +102,7 @@ Member 'admin': Target "Web Help" is not defined by the job's stationery (<path>
 
 Target names can differ between members; the format must be the same. The last message is the `.waj` stationery error (`job-file-guide.md` § Errors). During auto-detection it appears only when every declared target is missing.
 
-When composing, a deployed group whose record shows a different format name or version than the shell's is warned about and skipped: `Member '<m>' group '<g>': the output deployed at the destination was published by <format> <version>, but this composition's shell uses <format> <version>, so it cannot be included. ...` Records that predate format identity are accepted.
+When composing, a deployed group whose record shows a different format name or version than the shell's is warned about and skipped: `Member '<m>' group '<g>': the output deployed at the destination was published by <format> <version>, but this composition's shell uses <format> <version>, so it cannot be included. ...` The recorded version is the Base Format Version of the format files that generated the output, not the version of the ePublisher that ran: output generated with a 2026.1 format pack (2027.1+) records `2026.1`, composes with a shell generated with 2026.1 format files, and is skipped by a 2027.1 shell. The warning ends `Rebuild and redeploy it with the shell's Base Format Version, then run this composition again.` (2027.1+; `... with the current version, ...` through 2026.1). When every deployed group is skipped, the run ends with the error `Nothing to compose at destination '<name>'`. Records that predate format identity are accepted.
 
 ## Deploy Scope
 
