@@ -65,9 +65,9 @@ a section per version, and a line per build that added something.
 
 The repository is public, so content for a build that is not yet released can
 be read before the release. The marker controls what an agent tells a
-customer, so a pull request does not wait for the release.
+customer, so a change does not wait for the release.
 
-Verify before submitting a PR:
+Verify before you push:
 
 ```bash
 python scripts/check-version-markers.py
@@ -86,7 +86,7 @@ never load into a user's session.
   narrative, or checklists the agent can't act on.
 - **Source every claim**: a trunk path or revision, a shipping format file, or
   a `.resx` string. Fix or cut what you can't confirm, and list each
-  correction with its source in the PR description.
+  correction with its source in the commit message.
 - **One home per fact.** Project, resolver, and format-trait facts live in the
   `epublisher` skill; other skills link to them.
 - **Point to the script** when a script does the step, rather than writing
@@ -141,7 +141,7 @@ Rules 2 and 3 are per-call-site because UTF-8 mode cannot be enabled retroactive
 
 The template also opens with a **Python 3.10+ guard**, placed right after the module docstring and before any other import. Keep it first: the tools use PEP 585/604 type hints, which raise a bare `TypeError` at import time on Python 3.9 and earlier, and an agent may find an older Python first, such as one bundled with another product (#163). Don't use syntax newer than 3.6 (such as `:=` or `match`) anywhere in a tool: Python compiles the whole file before running its first line, so new syntax anywhere fails before the guard can run. Newer runtime features (type hints, standard-library APIs) are safe below the guard.
 
-Verify before submitting a PR:
+Verify before you push:
 
 ```bash
 python scripts/check-python-utf8.py
@@ -151,7 +151,7 @@ The checker statically enforces all three rules (plus the entry-point preamble) 
 
 ## Versioning
 
-Bump the plugin version **before creating a PR** using the bump script:
+Bump the plugin version in every change to the plugin, **before it is pushed** to `main`, using the bump script:
 
 ```bash
 scripts/bump-version.sh patch  # 2.1.0 → 2.1.1 (bug fixes)
@@ -173,7 +173,7 @@ The script updates both version locations automatically:
 | `minor` | New skills, new features, enhancements | 2.1.0 → 2.2.0 |
 | `major` | Breaking changes, major restructuring | 2.1.0 → 3.0.0 |
 
-**Note:** Claude Code is aware of this workflow via CLAUDE.md and will run the bump script when preparing PRs.
+**Note:** Claude Code is aware of this workflow via CLAUDE.md and runs the bump script before a push.
 
 ## Vendored Plugins
 
@@ -183,12 +183,18 @@ The `humanizer` plugin is a vendored copy of [blader/humanizer](https://github.c
 
 **Porting upstream changes:** Review the process in [plugins/humanizer/skills/humanizer/UPSTREAM.md](plugins/humanizer/skills/humanizer/UPSTREAM.md). Manual port only — no automated sync.
 
-## Pull Requests
+## Submitting Changes
 
-1. Fork and create a feature branch
-2. Test thoroughly
-3. Run `scripts/bump-version.sh <type>` to bump version
-4. Submit PR with clear description
+WebWorks pushes its changes straight to `main`, with no pull request. A change that
+follows an ePublisher Trac ticket is pushed by the session that commits the ticket,
+after the committer has read its diff. A push that changes `plugins/` reaches plugin users
+on their next update, so run the checks above and bump the version first. `main` takes no
+force push.
+
+1. Test thoroughly
+2. Run the checks above
+3. Run `scripts/bump-version.sh <type>` when the change touches `plugins/`
+4. Commit and push to `main`
 
 ## License
 

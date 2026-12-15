@@ -2,9 +2,13 @@
 
 ## Behavioral Rules
 
-### Version bump before PR
+### Changes go straight to main
 
-Run the bump script before creating a PR; include the bump in the PR:
+WebWorks pushes changes to `main` with no pull request (CONTRIBUTING.md "Submitting Changes"). A push that changes `plugins/` reaches plugin users on their next update, so run the checks below and bump the version before it. Never force-push.
+
+### Version bump before push
+
+Run the bump script before pushing to `main`; include the bump in the change:
 
 ```bash
 scripts/bump-version.sh [patch|minor|major]
@@ -20,7 +24,7 @@ Create new skill Python tools by copying `templates/skill-python-tool.py` — it
 
 ### Version markers
 
-One `main` serves every supported ePublisher version. Mark content that is not true for all of them as CONTRIBUTING.md "Version Markers" says, list a new version or build in the epublisher skill's `references/version-compatibility.md`, and run before a PR:
+One `main` serves every supported ePublisher version. Mark content that is not true for all of them as CONTRIBUTING.md "Version Markers" says, list a new version or build in the epublisher skill's `references/version-compatibility.md`, and run before you push:
 
 ```bash
 python scripts/check-version-markers.py
