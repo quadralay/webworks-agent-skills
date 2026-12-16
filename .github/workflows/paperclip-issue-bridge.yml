@@ -1,0 +1,45 @@
+# Sends a GitHub issue to Paperclip when someone adds `paperclip:todo` or
+# `paperclip:backlog`. This repository is public, so it can't call the shared
+# workflow in the private quadralay/webworks-devops; this is a copy of that job.
+# Keep the two the same. How it works: webworks-devops
+# deployment/paperclip/github-issue-bridge.md
+name: Paperclip issue bridge
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  promote:
+    if: >-
+      (github.event.label.name == 'paperclip:todo' || github.event.label.name == 'paperclip:backlog')
+      && !contains(github.event.issue.labels.*.name, 'paperclip:linked')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: paperclip-issue-bridge-${{ github.repository }}-${{ github.event.issue.number }}
+    steps:
+      - name: Send the issue to Paperclip
+        env:
+          BRIDGE_URL: ${{ secrets.PAPERCLIP_ISSUE_BRIDGE_URL }}
+          BRIDGE_SECRET: ${{ secrets.PAPERCLIP_ISSUE_BRIDGE_SECRET }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+          BODY: ${{ github.event.issue.body }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          LABEL: ${{ github.event.label.name }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          # Paperclip task titles are limited to 200 characters.
+          payload=$(jq -nc --arg repo "$REPO" --arg number "$NUMBER" --arg title "${TITLE:0:200}" \
+            --arg body "$BODY" --arg url "$ISSUE_URL" --arg label "$LABEL" --arg author "$AUTHOR" \
+            '{repo: $repo, number: $number, title: $title, body: $body, url: $url, label: $label, author: $author}')
+          signature=$(printf '%s' "$payload" | openssl dgst -sha256 -hmac "$BRIDGE_SECRET" -r | cut -d' ' -f1)
+          # The issue URL as the idempotency key makes Paperclip start at most one run per issue.
+          curl -sS --fail-with-body -X POST "$BRIDGE_URL" \
+            -H 'Content-Type: application/json' \
+            -H "X-Hub-Signature-256: sha256=$signature" \
+            -H "Idempotency-Key: $ISSUE_URL" \
+            -d "$payload" | jq '{status, linkedIssueId}'
