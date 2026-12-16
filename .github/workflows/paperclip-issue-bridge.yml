@@ -21,6 +21,8 @@ jobs:
       group: paperclip-issue-bridge-${{ github.repository }}-${{ github.event.issue.number }}
     steps:
       - name: Send the issue to Paperclip
+        # bash, not the default shell, so a failed POST fails the job (pipefail)
+        shell: bash
         env:
           BRIDGE_URL: ${{ secrets.PAPERCLIP_ISSUE_BRIDGE_URL }}
           BRIDGE_SECRET: ${{ secrets.PAPERCLIP_ISSUE_BRIDGE_SECRET }}
