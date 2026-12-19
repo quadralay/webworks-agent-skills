@@ -11,11 +11,12 @@ description: >
   (5) links between per-document or per-group PDFs, (6) customizing page
   layout via Pages/*.asp templates or overriding Transforms/*.xsl
   (content.xsl, compile.xsl), (7) auditing PDF - XSL-FO overrides on
-  upgrade. ALWAYS consult this skill before editing PDF - XSL-FO overrides.
+  upgrade, (8) page size and orientation: landscape pages, page styles
+  and page sequences, wide tables cut off at the page edge. ALWAYS consult this skill before editing PDF - XSL-FO overrides.
   Distinct from the legacy "PDF" print-driver format — check the target's
   format name first. Triggers: PDF build failed, PDF missing, FOP error,
   blurry image in PDF, table caption, links between PDFs, customize PDF
-  footer, .fo file, XSL-FO.
+  footer, landscape page, wide table, page style, .fo file, XSL-FO.
 ---
 
 # pdf-xslfo
@@ -64,6 +65,22 @@ Result Options group of the target's format settings:
 
 - `web-browser` (**Web browsers**): `content.xsl` writes a `.pd_#nameddest=` placeholder, which FOP emits as a URI action, and `links.xsl` rewrites it to `.pdf#nameddest=` (same length, so no PDF offset moves). Chrome and Edge open the linked location; Acrobat opens the other PDF at its first page.
 - `acrobat` (**Adobe Acrobat**): writes `.pdf#dest=`, which FOP emits as a remote go-to action. Acrobat and Reader open the linked location; browsers do not follow the link.
+
+## Page Styles and Landscape Pages
+
+Page size and orientation come only from the Stationery's Page styles. The format does not read the source document's page layout (FrameMaker master pages, Word section orientation).
+
+- **Page sequence:** each document is one. A paragraph or table style with `start-new-page-sequence` (**Start new page sequence**) starts another. The last `PageStyle` marker in a page sequence names its Page style; with none it is `Default`, which uses the Prototype when the project has no Page style of that name (`Shared/common/splits/nameinfo.xsl`).
+- **Page size:** each Page style has `first-`, `last-`, `odd-` and `even-master-page-width` and `-height`. A master page with no size is 8.5in x 11in (`stitch.xsl`), so a landscape Page style sets all four; with only odd and even set, a section of one or two pages comes out portrait.
+- **Landscape section by hand:** a `PageStyle` marker in the section, and `start-new-page-sequence` on the style that starts the section and on the style that starts the content after it.
+- **Wide tables (2027.1+, EPUB3155):** the Table style option `wide-content-page-style` (**Page style when wider than the page**) names a Page style. A top-level table more than 0.25in wider than the text area of its page sequence's Page style goes on pages of the named style, and the content around it keeps its Page style (`Shared/pdf/wide_content.xsl`).
+  - Table width is the sum of the absolute column widths the output gets (`pt`, `pc`, `in`, `px`, `cm`, `mm`; no unit is px). `%`, `em` and no width add nothing, so a Markdown++ table moves only when its Table style sets `table-cell-width-first` or `table-cell-width-last` to an absolute width.
+  - Text area is the narrower of the odd and even master page body regions, and one column of a multi-column body unless the table's `span` is `all`.
+  - A paragraph directly before the table with `keep-with-next` = `always`, and one directly after with `keep-with-previous` = `always` (the Stationery style's values), move with it.
+  - Not moved: a table in a table cell, a Markdown++ table in a list item or block quote, and any table when the body region's reference orientation is 90 or 270.
+  - Page and footnote numbers continue. In the stitched `.fo` each part is its own `fo:page-sequence`: parts after the first have `initial-page-number="auto"`, and parts before the last have `force-page-count="no-force"`.
+  - generate.log Warnings: `Page style "<name>" does not exist. A table style names it in "Page style when wider than the page", ...` (tables of that style stay); `Wide tables stay on their pages in "<document>". ...` (`file-split-handling` is `never` or `if-not-previous`; the option needs `combine` or `always`); `A page sequence of Page style "<name>" in "<document>" may end with one blank page too many or too few. ...` (**Force Page Count** is Even or Odd and **Initial Page Number** is Auto).
+  - Re-base an override copied from the format files (through 2026.1): a stale `pages.xsl` or `Shared/common/tables/tables.xsl` stops the build, and a stale `content.xsl`, `stitch.xsl` or `Shared/common/splits/nameinfo.xsl` builds with wrong page styles or numbering and no warning.
 
 ## Debugging
 

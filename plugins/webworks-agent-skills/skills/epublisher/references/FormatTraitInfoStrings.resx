@@ -5109,6 +5109,9 @@
   <data name="white-space-treatment" xml:space="preserve">
     <value>White Space Treatment</value>
   </data>
+  <data name="wide-content-page-style" xml:space="preserve">
+    <value>Page style when wider than the page</value>
+  </data>
   <data name="wider" xml:space="preserve">
     <value>Wider</value>
   </data>
