@@ -9,8 +9,9 @@
   from issue #109. The old wait (Parcels.loaded_all === true || readyState
   complete) reports success here; the preload signal correctly reports FAILURE.
 
-  browser-test.js must report success === false / preloadCleared === false
-  (exit 1), with parcelsLoadedAll === true recorded only as a diagnostic.
+  `look-around.py --load-test --entry stuck.html` must report success: false,
+  preloadCleared: false (exit 1), with parcelsLoadedAll: true recorded only as
+  a diagnostic.
 -->
 <html>
 <head><meta charset="utf-8"><title>Reverb stuck fixture</title></head>

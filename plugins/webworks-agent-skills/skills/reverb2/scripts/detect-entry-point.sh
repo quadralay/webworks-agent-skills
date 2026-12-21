@@ -199,11 +199,15 @@ get_output_directory() {
         return 1
     fi
 
+    # Forward slashes: a backslash from the .wep is not valid in the JSON
+    # output, and Windows tools accept C:/... paths.
+    output_path="${output_path//\\//}"
+
     # Convert to absolute path if relative
     local project_dir
     project_dir=$(dirname "$(realpath "$project_file")")
 
-    if [[ "$output_path" =~ ^[A-Za-z]:\\ ]] || [[ "$output_path" =~ ^/ ]]; then
+    if [[ "$output_path" =~ ^[A-Za-z]:/ ]] || [[ "$output_path" =~ ^/ ]]; then
         # Already absolute
         echo "$output_path"
     else
@@ -271,7 +275,6 @@ main() {
   "target_name": "$target_display_name",
   "output_dir": "$output_dir",
   "entry_point": "$entry_point",
-  "entry_url": "file://$output_dir/$entry_point",
   "format_settings": $format_settings
 }
 EOF
