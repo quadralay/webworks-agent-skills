@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "webworks-agent-skills",
-  "version": "3.14.0",
+  "version": "3.15.0",
   "description": "AI agent skills for WebWorks ePublisher platform: project management, Markdown++ integration, AutoMap automation, and Reverb output testing",
   "owner": {
     "name": "Quadralay Corporation",
@@ -50,7 +50,7 @@
     },
     {
       "name": "windows-ui-automation",
-      "description": "Drive Windows desktop applications through UI Automation with no mouse or keyboard input: launch, inspect, click, type, screenshot, close, and restore preferences",
+      "description": "Drive Windows desktop applications through UI Automation and MSAA with no mouse or keyboard input: launch, inspect, click, find fields by label, set and read back values, screenshot, close, and restore preferences",
       "author": {
         "name": "Quadralay Corporation",
         "url": "https://github.com/quadralay"
