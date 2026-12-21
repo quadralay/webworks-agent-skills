@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Topic Two</title></head>
+<body>
+<h1>Topic Two</h1>
+<p>The second page. It logs a console error, misses an image and throws.</p>
+<img src="missing.png" alt="missing">
+<script>
+  console.error('fixture console error');
+  setTimeout(function () { throw new Error('fixture page error'); }, 0);
+  window.addEventListener('load', function () {
+    parent.postMessage(JSON.stringify({ action: 'page_load_complete' }), '*');
+  });
+</script>
+</body>
+</html>

@@ -95,9 +95,9 @@ Examples
 
 Relationship to the browser test
 --------------------------------
-This linter is the *static* pre-flight (cheap, no browser). `browser-test.js`
-is the *runtime* confirmation (the `preload` load signal; needs Chrome). A good
-flow runs the linter first, then the browser test.
+This linter is the *static* pre-flight (cheap, no browser). `look-around.py
+--load-test` is the *runtime* confirmation (the `preload` load signal; needs
+Playwright). A good flow runs the linter first, then the browser test.
 """
 
 import sys

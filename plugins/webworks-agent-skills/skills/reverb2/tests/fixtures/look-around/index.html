@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!--
+  Fixture: a stand-in Reverb shell for look-around.py. It reproduces only what
+  the script keys off in connect.js: body#connect_body loses `preload` on the
+  first page_load_complete; #page_loading shows while a page loads; the TOC
+  (folder dropdown, selected entry); the menu classes on #presentation_div and
+  #layout_div; #search_input and the search button; `#/<id>` landmarks; and
+  not-found.html for an unknown one. Pages post page_load_complete and
+  search_complete to this window as JSON, as page.js and search.js do.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>look-around fixture</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; }
+  #toolbar_div { height: 40px; background: #08f; display: flex; gap: 8px; align-items: center; padding: 0 8px; }
+  #menu_frame { position: absolute; top: 40px; left: 0; width: 300px; bottom: 0; background: #eee; }
+  #page_div, #search_div { position: absolute; top: 40px; left: 300px; right: 0; bottom: 0; }
+  .layout_narrow ~ #page_div, .layout_narrow ~ #search_div { left: 0; }
+  iframe { border: 0; width: 100%; height: 100%; }
+  .ww_skin_toc_entry_selected { background: #ccc; }
+</style>
+</head>
+<body id="connect_body" class="preload">
+<div id="presentation_div" class="menu_open menu_initial">
+  <div id="layout_div"></div>
+  <div id="toolbar_div">
+    <button class="ww_behavior_menu">Menu</button>
+    <input id="search_input">
+    <button class="ww_behavior_search">Search</button>
+  </div>
+  <div id="page_div"><iframe id="page_iframe" title="page"></iframe></div>
+  <div id="search_div" style="display: none"><iframe id="search_iframe" title="search"></iframe></div>
+  <div id="menu_frame"><div id="toc">
+    <ul>
+      <li><div class="ww_skin_toc_entry ww_skin_toc_folder">
+            <span class="ww_skin_toc_dropdown ww_skin_toc_dropdown_closed">+</span>
+            <a class="ww_skin_toc_entry_title" href="topic-1.html">Topic One</a></div>
+        <ul style="display: none">
+          <li><div class="ww_skin_toc_entry ww_skin_toc_child">
+                <a class="ww_skin_toc_entry_title" href="topic-2.html">Topic Two</a></div></li>
+        </ul></li>
+    </ul>
+  </div></div>
+  <div id="page_loading" style="display: none">Loading</div>
+</div>
+<script>
+  var Parcels = { loaded_all: true };
+  var Connect = { first_page_loaded: false };
+  var landmarks = { 'two': 'topic-2.html' };
+  var p = document.getElementById('presentation_div');
+  var layout = document.getElementById('layout_div');
+  var menu = document.getElementById('menu_frame');
+  var input = document.getElementById('search_input');
+  var searchButton = document.querySelector('.ww_behavior_search');
+
+  function narrow() { return window.innerWidth < 768; }
+  function render() {
+    layout.className = narrow() ? 'layout_narrow' : 'layout_wide';
+    var open = p.classList.contains('menu_open') && !(p.classList.contains('menu_initial') && narrow());
+    menu.style.display = open ? 'block' : 'none';
+    searchButton.style.display = narrow() ? 'inline' : 'none';
+    input.style.display = (!narrow() || p.classList.contains('search_enabled')) ? 'inline' : 'none';
+  }
+  function show(href) {
+    document.getElementById('page_loading').style.display = 'block';
+    document.getElementById('search_div').style.display = 'none';
+    document.getElementById('page_div').style.display = 'block';
+    p.classList.remove('search_enabled');
+    document.getElementById('page_iframe').src = href;
+    var links = document.querySelectorAll('#toc a');
+    for (var i = 0; i < links.length; i++) {
+      links[i].parentNode.classList.toggle('ww_skin_toc_entry_selected', links[i].getAttribute('href') === href);
+    }
+    if (narrow()) { p.classList.remove('menu_open', 'menu_initial'); p.classList.add('menu_closed'); }
+    render();
+  }
+
+  window.addEventListener('message', function (event) {
+    var action = JSON.parse(event.data).action;
+    if (action === 'page_load_complete') {
+      document.getElementById('page_loading').style.display = 'none';
+      document.body.classList.remove('preload');
+      Connect.first_page_loaded = true;
+    }
+  });
+  document.querySelector('.ww_behavior_menu').onclick = function () {
+    var open = p.classList.contains('menu_open') && !(p.classList.contains('menu_initial') && narrow());
+    p.classList.remove('menu_initial', open ? 'menu_open' : 'menu_closed');
+    p.classList.add(open ? 'menu_closed' : 'menu_open');
+    render();
+  };
+  document.querySelector('.ww_skin_toc_dropdown').onclick = function () {
+    var list = this.parentNode.nextElementSibling;
+    list.style.display = 'block';
+    this.className = 'ww_skin_toc_dropdown ww_skin_toc_dropdown_open';
+  };
+  document.querySelectorAll('#toc a').forEach(function (a) {
+    a.onclick = function (event) { event.preventDefault(); show(a.getAttribute('href')); };
+  });
+  searchButton.onclick = function () { p.classList.add('search_enabled'); render(); };
+  input.onkeydown = function (event) {
+    if (event.key !== 'Enter') { return; }
+    p.classList.add('search_enabled');
+    document.getElementById('page_div').style.display = 'none';
+    document.getElementById('search_div').style.display = 'block';
+    document.getElementById('search_iframe').src = 'search.html?q=' + encodeURIComponent(input.value);
+    render();
+  };
+  window.addEventListener('resize', render);
+
+  render();
+  var hash = window.location.hash;
+  if (hash.indexOf('#/') === 0) {
+    show(landmarks[hash.substring(2)] || 'not-found.html');
+  } else {
+    show('topic-1.html');
+  }
+</script>
+</body>
+</html>

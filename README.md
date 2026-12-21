@@ -75,7 +75,7 @@ Claude: Guides you through SCSS variable overrides with proper cascade mappings
 | epublisher | Windows | ePublisher 2024.1+ |
 | markdown-integration | Windows; `audit-bindings.py` runs anywhere with Python 3.10+ | ePublisher 2024.1+ (paired with `quadralay/markdown-plus-plus` for format syntax) |
 | automap | Windows | ePublisher + AutoMap |
-| reverb2 | Windows | ePublisher + browser |
+| reverb2 | Windows | ePublisher; Python 3.10+ with Playwright for `look-around.py` |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
 | customization-audit | Windows | ePublisher (two installed format versions enable 3-way); git for `reconcile` |
 | windows-ui-automation | Windows, logged-in unlocked session | Windows PowerShell 5.1 (built in) |
