@@ -35,12 +35,24 @@ public static class WindowsUiNative {
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);
   [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
   [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO l);
+  // Seconds since the last keyboard or mouse input in this session.
+  public static double IdleSeconds() {
+    var l = new LASTINPUTINFO(); l.cbSize = (uint)Marshal.SizeOf(l);
+    if (!GetLastInputInfo(ref l)) return -1;
+    return unchecked((uint)Environment.TickCount - l.dwTime) / 1000.0;
+  }
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -126,6 +138,70 @@ public static class WindowsUiInvoker {
     if (err != null) throw err;
     return true;
   }
+}
+'@
+}
+
+if (-not ('WindowsUiMsaa' -as [type])) {
+  Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+using Accessibility;
+// One MSAA object: a full IAccessible (ChildId 0) or a simple child of Parent.
+public class WindowsUiAccItem {
+  public IAccessible Parent; public int ChildId; public string Name; public string Path; public int Depth;
+}
+// MSAA (IAccessible) access for controls whose UI Automation provider can't select or act:
+// some WinForms and Infragistics trees, lists and explorer bars do both only through
+// accSelect and accDoDefaultAction.
+public static class WindowsUiMsaa {
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object o);
+  [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible p, int start, int count, [Out] object[] children, out int got);
+  [DllImport("oleacc.dll", CharSet = CharSet.Unicode)] static extern uint GetRoleText(uint role, StringBuilder s, uint n);
+
+  // The window's client object and everything under it, depth-first in the order the
+  // control reports its children. (PowerShell can't pass a raw IAccessible back in, so the
+  // walk starts from the handle.)
+  public static List<WindowsUiAccItem> Walk(IntPtr h, int maxDepth) {
+    Guid g = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o;
+    int hr = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o);   // OBJID_CLIENT
+    if (hr != 0 || o == null) throw new Exception("No accessible object for window " + h + " (0x" + hr.ToString("X") + ").");
+    var list = new List<WindowsUiAccItem>();
+    Walk((IAccessible)o, 0, "", maxDepth, list);
+    return list;
+  }
+  static void Walk(IAccessible acc, int depth, string path, int maxDepth, List<WindowsUiAccItem> list) {
+    int n = 0; try { n = acc.accChildCount; } catch { }
+    if (n <= 0) return;
+    object[] kids = new object[n]; int got;
+    if (AccessibleChildren(acc, 0, n, kids, out got) != 0) return;
+    for (int i = 0; i < got; i++) {
+      var it = new WindowsUiAccItem { Depth = depth };
+      if (kids[i] is IAccessible) { it.Parent = (IAccessible)kids[i]; it.ChildId = 0; }
+      else if (kids[i] is int) { it.Parent = acc; it.ChildId = (int)kids[i]; }
+      else continue;
+      it.Name = Name(it);
+      it.Path = path.Length > 0 ? path + "/" + (it.Name ?? "") : (it.Name ?? "");
+      list.Add(it);
+      if (it.ChildId == 0 && depth < maxDepth) Walk(it.Parent, depth + 1, it.Path, maxDepth, list);
+    }
+  }
+  public static string Name(WindowsUiAccItem i) { try { return i.Parent.get_accName(i.ChildId); } catch { return null; } }
+  public static string Value(WindowsUiAccItem i) { try { return i.Parent.get_accValue(i.ChildId); } catch { return null; } }
+  public static string DefaultAction(WindowsUiAccItem i) { try { return i.Parent.get_accDefaultAction(i.ChildId); } catch { return null; } }
+  public static int State(WindowsUiAccItem i) { try { return Convert.ToInt32(i.Parent.get_accState(i.ChildId)); } catch { return 0; } }
+  public static string Role(WindowsUiAccItem i) {
+    try {
+      object r = i.Parent.get_accRole(i.ChildId);
+      if (!(r is int)) return Convert.ToString(r);
+      var s = new StringBuilder(128); GetRoleText((uint)(int)r, s, 128); return s.ToString();
+    } catch { return null; }
+  }
+  // SELFLAG_TAKEFOCUS | SELFLAG_TAKESELECTION by default.
+  public static void Select(WindowsUiAccItem i, int flags) { i.Parent.accSelect(flags, i.ChildId); }
+  public static void DoDefaultAction(WindowsUiAccItem i) { i.Parent.accDoDefaultAction(i.ChildId); }
 }
 '@
 }
@@ -376,6 +452,161 @@ function Set-UiValue {
   $Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Value)
 }
 
+function Get-UiValue {
+  <#
+    The current value of a value control (ValuePattern), or of a check box (TogglePattern:
+    On, Off or Indeterminate). $null when the element has neither.
+  #>
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Element)
+  $p = $null
+  if ($Element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { return $p.Current.Value }
+  if ($Element.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { return [string]$p.Current.ToggleState }
+  $null
+}
+
+function Get-UiValuePart {
+  <#
+    The value controls that make up an element: the element itself when it has a value
+    (ValuePattern or TogglePattern), otherwise the outermost descendants that have one, left
+    to right. An editor built from several controls (a drop-down, a number and a unit, say)
+    returns each of them; a combo box returns itself, not its inner edit field.
+  #>
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Element)
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $parts = New-Object System.Collections.Generic.List[object]
+  $queue = New-Object System.Collections.Generic.Queue[object]
+  $queue.Enqueue($Element)
+  while ($queue.Count) {
+    $e = $queue.Dequeue()
+    $supported = $e.GetSupportedPatterns()
+    if ($supported -contains [System.Windows.Automation.ValuePattern]::Pattern -or $supported -contains [System.Windows.Automation.TogglePattern]::Pattern) { $parts.Add($e); continue }
+    $c = $walker.GetFirstChild($e)
+    while ($c) { $queue.Enqueue($c); $c = $walker.GetNextSibling($c) }
+  }
+  @($parts | Sort-Object { $_.Current.BoundingRectangle.X })
+}
+
+function Find-UiLabeledElement {
+  <#
+    The control a text label stands for, in forms whose fields have no accessible name of
+    their own (a WinForms Label placed beside the editor): among the label's siblings that
+    hold a value (Get-UiValuePart), the nearest one to its right whose height spans the
+    label's middle. Buttons on the same row are passed over. When the label has no such
+    sibling, the nearest such value control anywhere under -Container is used.
+    -Label matches the label's text exactly or as a wildcard. When several labels under
+    -Container match, it throws: pass the group box or panel that holds the one you mean
+    as -Container.
+  #>
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Container,
+    [Parameter(Mandatory)][string]$Label
+  )
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $all = @($Container.FindAll($script:Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition))
+  $labels = @($all | Where-Object {
+      try { $c = $_.Current; $c.ControlType -eq [System.Windows.Automation.ControlType]::Text -and ($c.Name -eq $Label -or $c.Name -like $Label) -and -not $c.BoundingRectangle.IsEmpty } catch { $false } })
+  if (-not $labels.Count) { return }
+  if ($labels.Count -gt 1) {
+    $groups = @($labels | ForEach-Object { $p = $walker.GetParent($_); if ($p) { '"{0}" [{1}]' -f $p.Current.Name, $p.Current.AutomationId } }) -join ', '
+    throw ("{0} labels match '{1}', in {2}. Pass the group or panel that holds the one you mean as the container." -f $labels.Count, $Label, $groups)
+  }
+  $l = $labels[0]; $lb = $l.Current.BoundingRectangle; $cy = $lb.Y + $lb.Height / 2
+  $onRow = {
+    param($e)
+    try {
+      $b = $e.Current.BoundingRectangle
+      -not $b.IsEmpty -and $b.X -gt $lb.X -and $cy -ge $b.Y -and $cy -le ($b.Y + $b.Height) -and $e.Current.ControlType -ne [System.Windows.Automation.ControlType]::Text
+    } catch { $false }
+  }
+  $siblings = New-Object System.Collections.Generic.List[object]
+  $parent = $walker.GetParent($l)
+  if ($parent) { $c = $walker.GetFirstChild($parent); while ($c) { if ($c -ne $l) { $siblings.Add($c) }; $c = $walker.GetNextSibling($c) } }
+  $hit = @($siblings | Where-Object { (& $onRow $_) -and @(Get-UiValuePart $_).Count } | Sort-Object { $_.Current.BoundingRectangle.X })
+  if (-not $hit.Count) {
+    $hit = @($all | Where-Object { (& $onRow $_) -and $null -ne (Get-UiValue $_) } | Sort-Object { $_.Current.BoundingRectangle.X })
+  }
+  if ($hit.Count) { $hit[0] }
+}
+
+function Get-UiElementHwnd([System.Windows.Automation.AutomationElement]$Element) {
+  # The window handle of the element, or of its nearest ancestor that has one.
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $e = $Element
+  while ($e) {
+    $h = $e.Current.NativeWindowHandle
+    if ($h) { return [IntPtr]$h }
+    $e = $walker.GetParent($e)
+  }
+  [IntPtr]::Zero
+}
+
+function ConvertTo-UiAccInfo([WindowsUiAccItem]$Item) {
+  $state = [WindowsUiMsaa]::State($Item)
+  [pscustomobject]@{
+    Name          = [WindowsUiMsaa]::Name($Item)
+    Path          = $Item.Path
+    Role          = [WindowsUiMsaa]::Role($Item)
+    Value         = [WindowsUiMsaa]::Value($Item)
+    DefaultAction = [WindowsUiMsaa]::DefaultAction($Item)
+    State         = '0x{0:X}' -f $state
+    Selected      = [bool]($state -band 0x2)
+    Focused       = [bool]($state -band 0x4)
+    Expanded      = [bool]($state -band 0x200)
+    Depth         = $Item.Depth
+  }
+}
+
+function Get-UiAccessible {
+  <#
+    MSAA (IAccessible) objects in the window of an element, depth-first: the items of a
+    tree, list or explorer bar whose UI Automation provider can't select or press them.
+    -Item filters by accessible name or by '/'-separated path of names from the window,
+    exactly or as a wildcard. Returns objects with Name, Path, Role, Value, DefaultAction,
+    State, Selected, Focused and Expanded; -Raw returns the items Select-UiAccessible and
+    Invoke-UiAccessible take.
+  #>
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Element,
+    [string]$Item,
+    [int]$MaxDepth = 8,
+    [switch]$Raw
+  )
+  $h = Get-UiElementHwnd $Element
+  if ($h -eq [IntPtr]::Zero) { throw ("`"{0}`" has no window handle to reach MSAA through." -f $Element.Current.Name) }
+  $items = [WindowsUiMsaa]::Walk($h, $MaxDepth)
+  foreach ($i in $items) {
+    if ($Item -and -not ($i.Name -eq $Item -or $i.Path -eq $Item -or $i.Name -like $Item -or $i.Path -like $Item)) { continue }
+    if ($Raw) { $i } else { ConvertTo-UiAccInfo $i }
+  }
+}
+
+function Select-UiAccessible {
+  <#
+    Selects an MSAA item (accSelect with SELFLAG_TAKEFOCUS | SELFLAG_TAKESELECTION) and
+    returns its state afterwards. Selecting a node of a tree that UI Automation can only
+    focus, for example.
+  #>
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][WindowsUiAccItem]$Item, [int]$Flags = 3)
+  [WindowsUiMsaa]::Select($Item, $Flags)
+  ConvertTo-UiAccInfo $Item
+}
+
+function Invoke-UiAccessible {
+  <#
+    Does an MSAA item's default action (accDoDefaultAction: "Press", "Expand", "Double
+    Click"...) and returns its state afterwards.
+  #>
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][WindowsUiAccItem]$Item)
+  [WindowsUiMsaa]::DoDefaultAction($Item)
+  ConvertTo-UiAccInfo $Item
+}
+
 function Save-UiCapture {
   <#
     Saves a PNG of a window, or of one element of it (-Element crops to the element's
@@ -397,6 +628,38 @@ function Save-UiCapture {
   $full = [IO.Path]::GetFullPath($Path)
   if (-not [WindowsUiNative]::Capture([IntPtr]$Hwnd, $full, $crop)) { throw "Could not capture window $Hwnd (minimized, gone, or the element is outside it)." }
   $full
+}
+
+function Set-UiWindowSize {
+  <#
+    Sizes a window so its captures come out -Width x -Height pixels: the app's own pixels,
+    which for a DPI-unaware app on a scaled display are 96-DPI pixels (Windows enlarges it
+    on screen). A maximized or minimized window is restored first. The window then moves
+    as little as it takes to sit inside its screen's work area, since the part of a window
+    off screen or under the taskbar captures black. Throws when the work area is too small.
+    Returns the window's new size in screen and in app pixels.
+  #>
+  [CmdletBinding()]
+  param([Parameter(Mandatory)][int64]$Hwnd, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height)
+  $h = [IntPtr]$Hwnd
+  if ([WindowsUiNative]::IsZoomed($h) -or [WindowsUiNative]::IsIconic($h)) { [void][WindowsUiNative]::ShowWindow($h, 9); Start-Sleep -Milliseconds 300 }   # SW_RESTORE
+  $scale = [WindowsUiNative]::RenderScale($h)
+  # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+  if (-not [WindowsUiNative]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, [int][math]::Round($Width / $scale), [int][math]::Round($Height / $scale), 0x0016)) { throw "Could not size window $Hwnd." }
+  Start-Sleep -Milliseconds 300
+  $w = ConvertTo-UiWindowInfo $h
+  Add-Type -AssemblyName System.Windows.Forms
+  $wa = [System.Windows.Forms.Screen]::FromHandle($h).WorkingArea
+  if ($w.Width -gt $wa.Width -or $w.Height -gt $wa.Height) { throw ("A {0}x{1} window doesn't fit the screen's {2}x{3} work area; captures would come out partly black." -f $w.Width, $w.Height, $wa.Width, $wa.Height) }
+  $x = [math]::Max($wa.Left, [math]::Min($w.Left, $wa.Right - $w.Width))
+  $y = [math]::Max($wa.Top, [math]::Min($w.Top, $wa.Bottom - $w.Height))
+  if ($x -ne $w.Left -or $y -ne $w.Top) {
+    # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+    if (-not [WindowsUiNative]::SetWindowPos($h, [IntPtr]::Zero, [int]$x, [int]$y, 0, 0, 0x0015)) { throw "Could not move window $Hwnd into the work area." }
+    Start-Sleep -Milliseconds 300
+    $w = ConvertTo-UiWindowInfo $h
+  }
+  [pscustomobject]@{ Width = $w.Width; Height = $w.Height; AppWidth = [int][math]::Round($w.Width * $scale); AppHeight = [int][math]::Round($w.Height * $scale); Scale = [math]::Round(1 / $scale, 2) }
 }
 
 function Close-UiWindow {
@@ -516,12 +779,21 @@ function Restore-UiState {
   [pscustomobject]@{ Changed = $changed; Restored = $ok }
 }
 
+function Get-UiIdleSeconds {
+  <#
+    Seconds since someone last used the keyboard or mouse in this session. A run that will
+    take the foreground can check it first and wait or refuse while someone is working.
+  #>
+  [math]::Round([WindowsUiNative]::IdleSeconds(), 1)
+}
+
 function Get-UiInputState {
-  <# The foreground window and cursor position, to show a run took neither. #>
+  <# The foreground window, the cursor position and the seconds since the last user input. #>
   $p = New-Object WindowsUiNative+POINT
   [void][WindowsUiNative]::GetCursorPos([ref]$p)
-  [pscustomobject]@{ Foreground = (ConvertTo-UiWindowInfo ([WindowsUiNative]::GetForegroundWindow())); CursorX = $p.X; CursorY = $p.Y }
+  [pscustomobject]@{ Foreground = (ConvertTo-UiWindowInfo ([WindowsUiNative]::GetForegroundWindow())); CursorX = $p.X; CursorY = $p.Y; IdleSeconds = (Get-UiIdleSeconds) }
 }
 
 Export-ModuleMember -Function Test-UiSessionUsable, Get-UiWindow, Wait-UiWindow, Start-UiApp, Find-UiElement, Get-UiTree,
-  Invoke-UiElement, Set-UiValue, Save-UiCapture, Close-UiWindow, Save-UiState, Restore-UiState, Get-UiInputState
+  Invoke-UiElement, Set-UiValue, Get-UiValue, Get-UiValuePart, Find-UiLabeledElement, Get-UiAccessible, Select-UiAccessible,
+  Invoke-UiAccessible, Save-UiCapture, Set-UiWindowSize, Close-UiWindow, Save-UiState, Restore-UiState, Get-UiInputState, Get-UiIdleSeconds

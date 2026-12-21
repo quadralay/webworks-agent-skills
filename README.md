@@ -35,8 +35,9 @@ All skills activate automatically based on your project context.
 | **automap** | Automated publishing with AutoMap CLI |
 | **reverb2** | Reverb 2.0 output testing, CSH analysis, SCSS theming |
 | **pdf-xslfo** | PDF - XSL-FO output knowledge — Apache FOP compile debugging and documented solutions from real cases (image scaling/quality, repeating table captions, silently missing PDFs) |
+| **style-designer-screenshots** | Unattended documentation screenshots of Designer's Style Designer — pick a style and tab, set a property or option through the UI and read it back, capture at a fixed size, put Designer's preferences back (needs **windows-ui-automation**) |
 | **customization-audit** | Audit advanced customizations (overrides) on upgrade — drift detection, fork-point discovery, and removal of retired/orphan/cruft/redundant overrides |
-| **windows-ui-automation** | Drive any Windows desktop application through UI Automation, with no mouse or keyboard input — launch, inspect controls, click, type, screenshot windows and dialogs, close, and restore its preferences afterwards |
+| **windows-ui-automation** | Drive any Windows desktop application through UI Automation and MSAA, with no mouse or keyboard input — launch, inspect controls, click, find fields by label, set and read back values, screenshot windows and dialogs, close, and restore its preferences afterwards |
 | **humanizer** | Remove signs of AI-generated writing from text — [vendored from blader/humanizer](plugins/humanizer/README.md) with planned divergence for agent-readable input |
 
 For Markdown++ **format syntax**, validation, and authoring best practices, install the companion plugin [`quadralay/markdown-plus-plus`](https://github.com/quadralay/markdown-plus-plus). The `markdown-integration` skill in this plugin defers to it for format-level concerns and focuses on the ePublisher integration layer.
@@ -77,6 +78,7 @@ Claude: Guides you through SCSS variable overrides with proper cascade mappings
 | automap | Windows | ePublisher + AutoMap |
 | reverb2 | Windows | ePublisher; Python 3.10+ with Playwright for `look-around.py`; optionally Node 18+ with `@playwright/cli` for exploring a site |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
+| style-designer-screenshots | Windows, logged-in unlocked session, idle desktop | ePublisher Designer; the windows-ui-automation plugin |
 | customization-audit | Windows | ePublisher (two installed format versions enable 3-way); git for `reconcile` |
 | windows-ui-automation | Windows, logged-in unlocked session | Windows PowerShell 5.1 (built in) |
 | humanizer | Any | Claude Code or Claude Desktop |
