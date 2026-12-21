@@ -2,9 +2,10 @@
 """
 look-around.py
 
-Walks a Reverb 2.0 site in headless Chromium (Playwright), screenshots every
-step, and records the console errors, page errors and failed requests seen at
-each step. With --load-test it only loads the entry page and prints the load
+Walks a Reverb 2.0 site in headless Chromium (Playwright). At every step it
+saves a screenshot and an ARIA outline (NN-<step>.aria.yml: the shell and the
+visible topic and search frames, from Locator.aria_snapshot()), and records the
+console errors, page errors and failed requests seen at each step. With --load-test it only loads the entry page and prints the load
 test JSON instead.
 
 A folder (or a file inside one) is served from 127.0.0.1 on a free port for
@@ -43,7 +44,7 @@ items (--step KIND=VALUE gives the string forms):
     {"topic": true}                     open the TOC entry after the selected one
     {"search": "term"}                  search from the toolbar
 Any step may add "name" and "frame" ("page" or "search" for the topic or
-search iframe). Every step ends with a screenshot.
+search iframe). Every step ends with a screenshot and an outline.
 
 Exit codes:
     0 - Every step ran (look-around); Reverb finished loading (--load-test).
@@ -771,6 +772,36 @@ def capture(page, path: Path, full_page: bool = False) -> None:
     page.screenshot(path=str(path), full_page=full_page, animations='disabled', caret='hide')
 
 
+def _indent(snapshot: str) -> str:
+    return '\n'.join('  ' + line for line in snapshot.splitlines()) or '  []'
+
+
+def outline(page, timeout_ms: int) -> str:
+    """The ARIA snapshot of the shell and of each visible Reverb frame, as YAML.
+
+    A locator's aria_snapshot() shows an iframe as a bare '- iframe', so the
+    topic (#page_iframe) and search results (#search_iframe) get their own keys.
+    Hidden elements (display:none, aria-hidden) are left out, which is what
+    makes a missing TOC, menu or pane show up here."""
+    parts = ['# ARIA outline: shell, then each visible frame', 'shell:',
+             _indent(page.locator('body').aria_snapshot(timeout=timeout_ms))]
+    for key, selector in FRAMES.items():
+        frame_el = page.locator(selector)
+        if frame_el.count() == 0 or not frame_el.first.is_visible():
+            continue
+        # The frame's own URL: page.js navigates inside the frame, so the src
+        # attribute keeps the first page.
+        frame = frame_el.first.element_handle(timeout=timeout_ms).content_frame()
+        src_path = urllib.parse.urlsplit(frame.url if frame else '').path.lstrip('/')
+        parts.append(f"# {selector}: {urllib.parse.unquote(src_path)}")
+        try:
+            snap = page.frame_locator(selector).locator('body').aria_snapshot(timeout=5_000)
+            parts.extend([f"{key}:", _indent(snap)])
+        except PlaywrightError as exc:
+            parts.append(f"{key}: null  # snapshot failed: {str(exc).strip().splitlines()[0]}")
+    return '\n'.join(parts) + '\n'
+
+
 def walk(entry_url: str, steps: list[Step], label: str, width: int, height: int,
          out_dir: Path, timeout_ms: int) -> dict:
     """Run every step at one viewport. Stops at the first step that fails."""
@@ -794,12 +825,17 @@ def walk(entry_url: str, steps: list[Step], label: str, width: int, height: int,
             check_interrupt()
             record['seconds'] = round(time.monotonic() - started, 2)
             shot = shots / f"{number:02d}-{step.name}.png"
+            aria = shots / f"{number:02d}-{step.name}.aria.yml"
+            record['screenshot'] = record['outline'] = ''
             try:
                 capture(page, shot, full_page=step.options.get('full_page', False))
                 record['screenshot'] = shot.relative_to(out_dir).as_posix()
+                # Same settled state as the screenshot: nothing runs in between.
+                aria.write_text(outline(page, timeout_ms), encoding='utf-8')
+                record['outline'] = aria.relative_to(out_dir).as_posix()
             except PlaywrightError as exc:
-                record['screenshot'] = ''
-                record['error'] = record['error'] or f"screenshot failed: {exc}"
+                what = 'outline' if record['screenshot'] else 'screenshot'
+                record['error'] = record['error'] or f"{what} failed: {exc}"
                 record['ok'] = False
             record['url'] = page.url
             record['events'] = log.since(mark)
@@ -821,13 +857,13 @@ def write_summary(out_dir: Path, target: str, runs: list[dict]) -> None:
     for run in runs:
         lines.append(f"## {run['viewport']} ({run['width']}x{run['height']})")
         lines.append('')
-        lines.append('| # | Step | Result | Events | Screenshot |')
-        lines.append('|---|------|--------|--------|------------|')
+        lines.append('| # | Step | Result | Events | Outline | Screenshot |')
+        lines.append('|---|------|--------|--------|---------|------------|')
         for rec in run['steps']:
             result = 'ok' if rec['ok'] else 'FAILED: ' + rec['error'].replace('|', '\\|')
             what = rec['name'] + (f" ({rec['detail']})" if rec['detail'] else '')
             lines.append(f"| {rec['number']} | {what.replace('|', '/')} | {result} | "
-                         f"{len(rec['events'])} | {rec['screenshot']} |")
+                         f"{len(rec['events'])} | {rec['outline']} | {rec['screenshot']} |")
         lines.append('')
         for rec in run['steps']:
             if rec['events']:

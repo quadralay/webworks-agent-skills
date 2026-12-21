@@ -259,6 +259,30 @@ def test_cli() -> None:
         check('CLI: one numbered PNG per step per viewport',
               len(shots) == 10 and shots[0] == 'desktop/01-entry.png' and shots[-1] == 'mobile/05-landmark.png',
               str(shots))
+        outlines = sorted(p.relative_to(out).as_posix() for p in out.rglob('*.aria.yml'))
+        check('CLI: an outline next to each PNG',
+              outlines == [s[:-len('.png')] + '.aria.yml' for s in shots], str(outlines))
+        check('CLI: summary.json lists each step\'s outline',
+              [s['outline'] for v in summary['viewports'] for s in v['steps']] == outlines)
+        for viewport in summary['viewports']:
+            label = viewport['viewport']
+            entry = (out / label / '01-entry.aria.yml').read_text(encoding='utf-8')
+            toc = (out / label / '02-toc.aria.yml').read_text(encoding='utf-8')
+            topic = (out / label / '03-topic.aria.yml').read_text(encoding='utf-8')
+            shell, _, page = topic.partition('\npage:\n')
+            # Hidden elements are left out: Topic Two is in a collapsed folder
+            # at entry, and the narrow layout starts with the menu hidden.
+            visible_at_entry = ['Topic One'] if label == 'desktop' else []
+            check(f"CLI {label}: entry outline lists only the visible TOC entries",
+                  entry.startswith('# ARIA outline') and '\nshell:\n' in entry
+                  and [t for t in ('Topic One', 'Topic Two') if f'link "{t}"' in entry]
+                  == visible_at_entry, entry[:600])
+            check(f"CLI {label}: toc outline shows the expanded folder",
+                  'link "Topic One"' in toc and 'link "Topic Two"' in toc, toc[:600])
+            check(f"CLI {label}: topic outline has the topic frame's heading",
+                  'heading "Topic Two" [level=1]' in page
+                  and 'heading "Topic Two"' not in shell
+                  and shell.endswith('# #page_iframe: topic-2.html'), topic[-600:])
         for viewport in summary['viewports']:
             steps = {s['name']: s for s in viewport['steps']}
             types = sorted({e['type'] for e in steps['topic']['events']})
@@ -299,7 +323,8 @@ def test_cli() -> None:
         steps = summary['viewports'][0]['steps']
         check('CLI: a failed step exits 1 and stops the walk',
               proc.returncode == 1 and len(steps) == 2 and not steps[1]['ok']
-              and (out / 'desktop' / '02-click.png').is_file(), proc.stderr[-800:])
+              and (out / 'desktop' / '02-click.png').is_file()
+              and steps[1]['outline'] == 'desktop/02-click.aria.yml', proc.stderr[-800:])
 
         proc = run_cli(str(FIXTURE), '--load-test', '--screenshot', str(Path(tmp) / 'load.png'))
         result = json.loads(proc.stdout) if proc.stdout.strip() else {}

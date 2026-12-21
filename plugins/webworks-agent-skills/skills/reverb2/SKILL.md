@@ -2,8 +2,9 @@
 name: reverb2
 description: >
   AUTHORITATIVE REFERENCE for WebWorks Reverb 2.0 output. Use when testing
-  Reverb output in a browser (headless load test, or a look-around walk that
-  screenshots each step at desktop and mobile widths), statically linting
+  Reverb output in a browser (headless load test, a look-around walk that
+  saves an ARIA outline and a screenshot of each step at desktop and mobile
+  widths, or exploring a site with the Playwright agent CLI), statically linting
   output for structural breakage (self-closed elements, manifest/parcel
   GroupID consistency), analyzing CSH links, customizing SCSS themes (including the `custom.scss` layer, 2026.1+),
   inspecting url_maps.xml, resolving stable `#/<id>` landmark URLs, generating
@@ -33,7 +34,8 @@ Unmarked content is true for every ePublisher version from 2024.1 on. Before you
 | Task | Read |
 |------|------|
 | Lint output for structural breakage (no browser) | `workflows/output-linting.md` |
-| See the output: screenshots of a walk (entry, TOC, topic, search, landmark) at desktop and mobile, with the errors at each step | `workflows/look-around.md` |
+| See the output: outlines and screenshots of a walk (entry, TOC, topic, search, landmark) at desktop and mobile, with the errors at each step | `workflows/look-around.md` |
+| Explore one site by hand, command by command | `workflows/playwright-cli.md` |
 | Load-test output headless (pass/fail on the `preload` signal) | `workflows/browser-testing.md` |
 | Analyze CSH / `url_maps.xml` | `workflows/csh-analysis.md` |
 | Generate a combined test report | `workflows/generate-report.md` |
@@ -52,7 +54,7 @@ All in `scripts/`. Python scripts need Python 3.10+. On Windows run them as `py 
 | Script | Use | Exit codes |
 |--------|-----|------------|
 | `lint-output.py <output-dir> [--json] [--strict] [--no-color]` | Static structural lint | 0 clean, 1 findings, 2 cannot run |
-| `look-around.py <output-dir\|entry.html\|url> [--search T] [--landmark ID] [--steps F] [--step K=V] [--viewport V] [--out DIR]` | Walk the site headless; a PNG per step per viewport, `summary.md`/`summary.json` with each step's errors | 0 every step ran, 1 a step failed, 2 cannot run |
+| `look-around.py <output-dir\|entry.html\|url> [--search T] [--landmark ID] [--steps F] [--step K=V] [--viewport V] [--out DIR]` | Walk the site headless; an ARIA outline (`.aria.yml`) and a PNG per step per viewport, `summary.md`/`summary.json` with each step's errors | 0 every step ran, 1 a step failed, 2 cannot run |
 | `look-around.py <output-dir> --load-test [--entry E] [--format-settings JSON] [--screenshot PNG]` | Load test: JSON with the `preload` signal, errors, components | 0 loaded, 1 not loaded, 2 cannot run |
 | `detect-entry-point.sh <project.wep> [target]` | JSON: `target_name`, `output_dir`, `entry_point`, `format_settings` (first Reverb 2.0 target unless named) | 0 found, 1 not found |
 | `parse-url-maps.py <url_maps.xml> [json\|table] [--check]` | CSH topics; `--check` adds missing files and per-context duplicates | 0 ok, 1 check failed, 2 unreadable |
@@ -63,6 +65,7 @@ All in `scripts/`. Python scripts need Python 3.10+. On Windows run them as `py 
 ## Rules that are easy to get wrong
 
 - **A load passed only if `preload` is gone from `body#connect_body`.** `connect.js` removes it when the first page (or the not-found page) renders. `Parcels.loaded_all` and an empty console are not pass signals: a broken build can show both.
+- **Read a look-around step's `.aria.yml` outline before its PNG.** The text shows a missing TOC or menu, an empty pane, and broken or missing headings, and costs less to read. Open the screenshot only to judge layout, overlap, icons and fonts.
 - **Some chrome has no markup in any template (2026.1+).** The splash Groups Grid and the Assistant's avatar and load states are built by JavaScript into empty containers. Reading the `.asp` or grepping the output for card markup proves nothing; see `references/runtime-rendered-ui.md`.
 - **Composed sites legitimately mix GroupIDs and generation hashes across parcels, and shells have an empty `#parcels` tree.** Read `references/federation-architecture.md` before reporting either as breakage.
 - **A selected packaged skin outranks project Formats-level files.** A file inside the skin (*Skin* setting, `connect-plugin-skin`) beats `Formats/WebWorks Reverb 2.0/Pages/…`; only `Targets/<Target>/` beats the skin.
