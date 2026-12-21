@@ -16,6 +16,12 @@ In Claude Code:
 /plugin install webworks-agent-skills@webworks-agent-skills
 ```
 
+To drive Windows desktop applications (GUI checks, screenshots for documentation), also install:
+
+```
+/plugin install windows-ui-automation@webworks-agent-skills
+```
+
 > **Migrating from `webworks-claude-skills`?** This repo was renamed in 3.0.0. Uninstall the old plugin (`/plugin uninstall webworks-claude-skills`) before installing the new one. Any skill invocations or permission entries in your `.claude/settings.local.json` referencing `webworks-claude-skills:*` must be updated to `webworks-agent-skills:*`.
 
 All skills activate automatically based on your project context.
@@ -30,6 +36,7 @@ All skills activate automatically based on your project context.
 | **reverb2** | Reverb 2.0 output testing, CSH analysis, SCSS theming |
 | **pdf-xslfo** | PDF - XSL-FO output knowledge — Apache FOP compile debugging and documented solutions from real cases (image scaling/quality, repeating table captions, silently missing PDFs) |
 | **customization-audit** | Audit advanced customizations (overrides) on upgrade — drift detection, fork-point discovery, and removal of retired/orphan/cruft/redundant overrides |
+| **windows-ui-automation** | Drive any Windows desktop application through UI Automation, with no mouse or keyboard input — launch, inspect controls, click, type, screenshot windows and dialogs, close, and restore its preferences afterwards |
 | **humanizer** | Remove signs of AI-generated writing from text — [vendored from blader/humanizer](plugins/humanizer/README.md) with planned divergence for agent-readable input |
 
 For Markdown++ **format syntax**, validation, and authoring best practices, install the companion plugin [`quadralay/markdown-plus-plus`](https://github.com/quadralay/markdown-plus-plus). The `markdown-integration` skill in this plugin defers to it for format-level concerns and focuses on the ePublisher integration layer.
@@ -71,6 +78,7 @@ Claude: Guides you through SCSS variable overrides with proper cascade mappings
 | reverb2 | Windows | ePublisher + browser |
 | pdf-xslfo | Windows | ePublisher with a PDF - XSL-FO target |
 | customization-audit | Windows | ePublisher (two installed format versions enable 3-way); git for `reconcile` |
+| windows-ui-automation | Windows, logged-in unlocked session | Windows PowerShell 5.1 (built in) |
 | humanizer | Any | Claude Code or Claude Desktop |
 
 ## Contributing

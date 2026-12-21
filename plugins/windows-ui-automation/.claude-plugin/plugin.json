@@ -1,0 +1,20 @@
+{
+  "name": "windows-ui-automation",
+  "version": "1.0.0",
+  "description": "Drive Windows desktop applications through UI Automation with no mouse or keyboard input: launch, inspect, click, type, screenshot, close, and restore preferences",
+  "author": {
+    "name": "Quadralay Corporation",
+    "email": "support@webworks.com",
+    "url": "https://github.com/quadralay"
+  },
+  "homepage": "https://github.com/quadralay/webworks-agent-skills",
+  "repository": "https://github.com/quadralay/webworks-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "windows",
+    "ui-automation",
+    "gui-testing",
+    "screenshots",
+    "desktop-automation"
+  ]
+}

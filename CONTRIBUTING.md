@@ -19,6 +19,9 @@ plugins/
 │           ├── scripts/           # Helper scripts (optional)
 │           │   └── lib/           # Shared Python modules
 │           └── references/        # Reference documentation
+├── windows-ui-automation/         # Generic Windows UI Automation plugin (owned by this repo)
+│   ├── .claude-plugin/plugin.json
+│   └── skills/windows-ui-automation/
 └── humanizer/                     # Vendored from blader/humanizer
     ├── .claude-plugin/plugin.json # Plugin wrapper (owned by this repo)
     ├── README.md                  # Vendoring decision and divergence plan
@@ -162,6 +165,8 @@ scripts/bump-version.sh major  # 2.1.0 → 3.0.0 (breaking changes)
 The script updates both version locations automatically:
 - `plugins/webworks-agent-skills/.claude-plugin/plugin.json`
 - `.claude-plugin/marketplace.json`
+
+**Note:** The `windows-ui-automation` plugin has its own version in `plugins/windows-ui-automation/.claude-plugin/plugin.json`, which `bump-version.sh` does not manage. Bump it by hand, by the same rules, in every change to that plugin.
 
 **Note:** The `humanizer` plugin version in `plugins/humanizer/.claude-plugin/plugin.json` is owned by this repo (the skill is now vendored, not a submodule). It is **not** managed by `bump-version.sh` — bump it manually when humanizer behavior diverges from the vendored baseline. See [plugins/humanizer/skills/humanizer/UPSTREAM.md](plugins/humanizer/skills/humanizer/UPSTREAM.md).
 
