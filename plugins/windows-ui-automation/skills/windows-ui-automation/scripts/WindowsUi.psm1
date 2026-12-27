@@ -226,8 +226,12 @@ function ConvertTo-UiWindowInfo([IntPtr]$Hwnd) {
 }
 
 function Test-UiSessionUsable {
-  <# True when the interactive session can show and capture windows: not locked. #>
-  -not (Get-Process -Name LogonUI -ErrorAction SilentlyContinue)
+  <#
+    True when this session can show and capture windows: not locked. LogonUI draws the
+    sign-in screen in the session it covers, so one in another session doesn't count.
+  #>
+  $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+  -not (Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session })
 }
 
 function Get-UiWindow {

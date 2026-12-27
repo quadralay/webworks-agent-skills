@@ -1,6 +1,6 @@
 {
   "name": "windows-ui-automation",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Drive Windows desktop applications through UI Automation and MSAA with no mouse or keyboard input: launch, inspect, click, find fields by label, set and read back values, screenshot, close, and restore preferences",
   "author": {
     "name": "Quadralay Corporation",
