@@ -103,7 +103,9 @@ Destination resolution, deploy scope, S3, WebWorks Platform (`WEBWORKS_PLATFORM_
 | 2 | Aborted (Ctrl+C or console closed) |
 | -1 | Option missing its value |
 
-**The error count restarts at each target.** A `.wep`/`.waj` run's exit code reflects only errors logged after the **last** target started. A multi-target run whose earlier target failed can exit 0. So can `-t Good,Missing`, because the not-found error is logged before the first target starts. Errors that stop a run before any target builds (a job target missing from the Stationery, an unreadable origin) and composition errors still exit 1. Read `generate.log` and the job log, or use the wrapper's log scan, rather than trusting exit 0 from a multi-target run.
+**An error in any target exits 1 (2027.1+).** The exit code of a `.wep`/`.waj` run counts the errors of the whole run, so `-t Good,Missing` exits 1 too. Each target is still deployed or skipped on its own errors, and the `ErrorCount` script variable still restarts at each target. A target without a deploy destination is an error unless the run uses `-n`, so check for one first when a build that exited 0 (through 2026.1) starts to exit 1.
+
+**The error count restarts at each target (through 2026.1).** A `.wep`/`.waj` run's exit code reflects only errors logged after the **last** target started. A multi-target run whose earlier target failed can exit 0. So can `-t Good,Missing`, because the not-found error is logged before the first target starts. Errors that stop a run before any target builds (a job target missing from the Stationery, an unreadable origin) and composition errors still exit 1. Read `generate.log` and the job log, or use the wrapper's log scan, rather than trusting exit 0 from a multi-target run.
 
 The wrapper's own codes and how it maps native codes are in SKILL.md.
 

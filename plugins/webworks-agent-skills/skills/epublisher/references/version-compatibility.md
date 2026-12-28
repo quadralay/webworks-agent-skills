@@ -61,6 +61,7 @@ Not yet released.
 **AutoMap:**
 
 - `--installformatpack=<pack version or zip file>` installs a format pack, downloading a published pack when given its version, and `--removeformatpack=<pack version>` removes one (see the automap skill's `references/cli-reference.md`).
+- An error in any target, or a `-t` name that doesn't exist, makes AutoMap exit 1. Only errors after the last target started count (through 2026.1). See the automap skill's `references/cli-reference.md` § Exit Codes.
 
 ### ePublisher 2026.1
 

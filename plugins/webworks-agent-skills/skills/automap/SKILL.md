@@ -79,11 +79,15 @@ When another skill or command invokes this one, run the build, report the table 
 
 The wrapper discards AutoMap's stdout and passes stderr through (AutoMap's `[ERROR]` lines), and fails the run with exit 2 when AutoMap reports an unknown option or no file. After exit 0 it scans every `generate.log` written during the run and prints `[INFO]`, `[WARNING]`, or `[ERROR] <w> warning(s), <e> error(s) in Logs/<target>/generate.log`; a `.wacj` gets `<name>-log.txt` instead. Logs older than the run (less a 60-second margin) are skipped. The scan matches the localized markers (`references/cli-reference.md` § Logs). It never changes the exit code.
 
-**Exit 0 doesn't prove success.** The native exit code counts only errors after the last target started. Check the scan lines, and on any count read the log:
+**Exit 0 doesn't prove success (through 2026.1).** The native exit code counts only errors after the last target started, so a failed earlier target can exit 0. An error in any target exits 1 (2027.1+).
+
+After exit 0, check the scan lines. After exit 1 there is no scan, and the failed target can be any of them. On any count, and after exit 1, read the `generate.log` of each target in the run:
 
 ```bash
 grep -nE '\[ERROR\]|\[WARN\]' "<project-or-staging>/Logs/<target>/generate.log"
 ```
+
+Deploy errors and `The target "<name>" was not found.` aren't in `generate.log`. Read them in the `[ERROR]` lines the wrapper passes through, or in the job log.
 
 Where things land:
 
