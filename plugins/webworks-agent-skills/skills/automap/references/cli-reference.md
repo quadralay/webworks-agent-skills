@@ -23,9 +23,14 @@ The installer writes registry key `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<ve
 | `.wep`, `.wrp`, `.wrtp` | Builds every target, or only the `-t` targets |
 | `.waj` | Job: builds its `build="True"` targets, or only the `-t` targets ([job-file-guide.md](./job-file-guide.md)) |
 | `.wacj` | Composition job ([composition-jobs.md](./composition-jobs.md)). Chosen by extension. |
-| `.wxsp` | **Nothing**: the file passes the existence check, then is skipped, and the run exits 0. Build a `.waj` that names the Stationery. The wrapper refuses a `.wxsp` (exit 2). |
+| `.wxsp`, or any other file | **Builds nothing.** Prints `[ERROR] AutoMap cannot build "<file>". It builds project files (.wep, .wrp) and job files (.waj, .wacj).` (translated) and exits 1 (2027.1+). Prints nothing and exits 0 (through 2026.1). For a Stationery, build a `.waj` that names it. The wrapper refuses a `.wxsp` (exit 2). |
 
-Exactly one file argument. With none, or more than one, the CLI prints `No job or project file specified` to stderr and **exits 0**. The wrapper refuses a second file before launch and exits 2 when AutoMap prints this line.
+Exactly one file argument. Anything else builds nothing, and the CLI says so on stderr:
+
+- None: `No job or project file specified`. Exits 1 (2027.1+), or **0** (through 2026.1).
+- More than one: `More than one job or project file specified: "<a>", "<b>". Specify one file, and put quotation marks around a path that contains spaces.` (translated), exit 1 (2027.1+). The same message as for none, exit **0** (through 2026.1).
+
+The wrapper refuses a second file with an extension from the table before launch, and exits 2 when AutoMap prints `No job or project file specified`.
 
 ## Option Syntax
 
@@ -35,7 +40,9 @@ Exactly one file argument. With none, or more than one, the CLI prints `No job o
 - A bare `--` makes every later argument a file argument.
 - `--help` or `-?` prints the option list; `--usage` prints a short form. There is no `-h`.
 - `--version` or `-v` (anywhere on the line, any case) prints `Major.Minor.Build`, for example `2025.1.4652`, and exits 0 (2025.1+).
-- **An unknown option stops parsing and leaves the exit code 0.** A long option prints `error:  unknown option specified (<opt>)` with usage; a short one (including any letter in a bundle such as `-cx`) prints `error:  unknown option '<c>' specified.` without usage. Arguments after it are ignored. If the file came after it, the run ends with `No job or project file specified` and still exits 0. The wrapper exits 2 on either message.
+- **An unknown option stops parsing.** A long option, or a short one on its own such as `-z`, prints `error:  unknown option specified (<opt>)` with usage. An unknown letter in a bundle such as `-cx` prints `error:  unknown option '<c>' specified.` without usage. An option that takes a value must be last in its bundle: `-tc` prints `error:  invalid option combination 'tc'` without usage, and stops parsing too. These messages are always English, and the wrapper exits 2 on each.
+  - Nothing is built, wherever the option is, and the exit code is 1 (2027.1+).
+  - Arguments after it are ignored and the exit code doesn't show it (through 2026.1). A file **before** it is built and deployed, without the options after it, even `--nodeploy`. A file after it isn't read, so the run ends with `No job or project file specified` and exits 0.
 - An option missing its value prints `error:  option --<name> requires parameter '<p>'.  Exiting.` and exits -1. An empty `--target=` behaves the same way.
 
 ## Native Options
@@ -99,13 +106,15 @@ Destination resolution, deploy scope, S3, WebWorks Platform (`WEBWORKS_PLATFORM_
 | Code | Meaning |
 |------|---------|
 | 0 | No error counted. See the caveats below. |
-| 1 | Error: build or deploy error, unreadable job, `Another AutoMap process is already processing this job.`, workspace command refused |
+| 1 | Error: build or deploy error, unreadable job, `Another AutoMap process is already processing this job.`, workspace command refused. Also a command line AutoMap can't use: an unknown option or invalid bundle, no file or more than one, or a file it doesn't build (2027.1+) |
 | 2 | Aborted (Ctrl+C or console closed) |
 | -1 | Option missing its value |
 
 **An error in any target exits 1 (2027.1+).** The exit code of a `.wep`/`.waj` run counts the errors of the whole run, so `-t Good,Missing` exits 1 too. Each target is still deployed or skipped on its own errors, and the `ErrorCount` script variable still restarts at each target. A target without a deploy destination is an error unless the run uses `-n`, so check for one first when a build that exited 0 (through 2026.1) starts to exit 1.
 
 **The error count restarts at each target (through 2026.1).** A `.wep`/`.waj` run's exit code reflects only errors logged after the **last** target started. A multi-target run whose earlier target failed can exit 0. So can `-t Good,Missing`, because the not-found error is logged before the first target starts. Errors that stop a run before any target builds (a job target missing from the Stationery, an unreadable origin) and composition errors still exit 1. Read `generate.log` and the job log, or use the wrapper's log scan, rather than trusting exit 0 from a multi-target run.
+
+**A command line AutoMap can't use exits 0 (through 2026.1).** See [Input Files](#input-files) and [Option Syntax](#option-syntax).
 
 The wrapper's own codes and how it maps native codes are in SKILL.md.
 

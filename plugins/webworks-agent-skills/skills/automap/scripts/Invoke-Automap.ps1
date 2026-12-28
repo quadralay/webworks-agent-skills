@@ -13,10 +13,11 @@ The wrapper exists for exactly five jobs:
      targets belong to member builds, and the run-wide switches given reach
      build="true" members as given, so nothing is injected and no target is
      required (use --dryrun to rehearse a compose safely).
-  4. Turn AutoMap's exit-0 non-builds into failures: a Stationery (.wxsp) or
-     a second file argument is refused before launch, and an unknown option
-     or "No job or project file specified" on AutoMap's stderr fails the
-     run, since AutoMap itself exits 0 for all of them.
+  4. Exit 2 for a command line AutoMap can't use: a Stationery (.wxsp) or a
+     second file argument is refused before launch, and an unknown option,
+     an invalid option combination or "No job or project file specified" on
+     AutoMap's stderr fails the run. AutoMap itself exits 1 for all of them
+     (2027.1+), or 0 (through 2026.1).
   5. Scan generate.log files (and, for a .wacj, the composition's
      <job name>-log.txt beside the file) after a successful run and report
      warning/error counts.
@@ -59,7 +60,7 @@ Exit codes:
   1 - Build (or workspace command) failed
   2 - Invalid arguments: refused by the wrapper (no target specified, a
       .wxsp, more than one file) or reported by AutoMap (unknown option,
-      no job or project file)
+      invalid option combination, no job or project file)
   3 - AutoMap not found
   4 - Project file not found
 
@@ -68,8 +69,8 @@ Requires Windows PowerShell 5.1 or later.
 
 Set-StrictMode -Version 2.0
 
-# .wxsp is recognized only to refuse it: AutoMap skips a Stationery and exits
-# 0 without building.
+# .wxsp is recognized only to refuse it: AutoMap doesn't build a Stationery.
+# It exits 1 with an error (2027.1+), or 0 without a message (through 2026.1).
 $script:ProjectExtensionPattern = '\.(wep|wrp|wrtp|waj|wacj|wxsp)$'
 $script:DefaultStagingRoot = Join-Path $env:USERPROFILE 'Documents\WebWorks ePublisher AutoMap\Staging'
 
@@ -106,13 +107,20 @@ $script:ErrorMarkers = @(
 $script:WarnMarkerPattern = (($script:WarnMarkers | ForEach-Object { [regex]::Escape($_) }) -join '|')
 $script:ErrorMarkerPattern = (($script:ErrorMarkers | ForEach-Object { [regex]::Escape($_) }) -join '|')
 
-# Lines AutoMap writes to stderr when it builds nothing yet exits 0, each
-# with the wrapper's explanation. The CLI writes them in English on every
-# locale (Common/Command/CommandParser.cs, Publish/Neo/AutomapCLI.cs).
+# Lines AutoMap writes to stderr when it can't use its command line, each
+# with the wrapper's explanation. AutoMap then builds nothing and exits 1
+# (2027.1+). It exits 0, and still builds a file given before the bad option
+# (through 2026.1), so the exit code alone can't be trusted. The CLI writes
+# these lines in English on every locale (Common/Command/CommandParser.cs,
+# Publish/Core/PublisherAppCLI.cs).
 $script:NonBuildMarkers = @(
     [pscustomobject]@{
         Pattern = '^error:  unknown option '
         Message = 'AutoMap rejected an unknown option (above) and ignored every argument after it.'
+    },
+    [pscustomobject]@{
+        Pattern = '^error:  invalid option combination '
+        Message = 'AutoMap rejected an option combination (above) and ignored every argument after it. An option that takes a value must be the last letter of its bundle.'
     },
     [pscustomobject]@{
         Pattern = '^No job or project file specified'
@@ -140,9 +148,10 @@ Everything else is forwarded to WebWorks.Automap.exe verbatim. Run
 "WebWorks.Automap.exe --help" for the native option list (-c, -n, -t,
 --target, -d, -s, -l, --skip-reports, ...).
 
-AutoMap exits 0 without building for a Stationery (.wxsp), for more
-than one file, and for an unknown option; the wrapper fails those runs
-with exit 2.
+The wrapper exits 2 for a Stationery (.wxsp), for more than one file,
+and for an unknown option or invalid option combination. AutoMap itself
+exits 1 for these and builds nothing (2027.1+). It exits 0, and still
+builds a file given before the bad option (through 2026.1).
 
 Defaults injected unless -NoDefaults: -n (unless deploy flags present),
 --skip-reports (2025.1+). An explicit -t/--target is required unless
@@ -575,8 +584,9 @@ function Invoke-Main {
         exit 2
     }
 
-    # AutoMap runs exactly one file, and skips a Stationery; either way it
-    # exits 0 having built nothing, so refuse both before launching.
+    # AutoMap runs exactly one file, and doesn't build a Stationery. It exits
+    # 1 for either (2027.1+), or 0 (through 2026.1), so refuse both before
+    # launching.
     if ($projectFiles.Count -gt 1) {
         Write-StderrLine "[ERROR] AutoMap runs one job or project file at a time; got $($projectFiles.Count): $($projectFiles -join ', ')"
         exit 2

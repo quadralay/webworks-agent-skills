@@ -73,11 +73,11 @@ When another skill or command invokes this one, run the build, report the table 
 |--------------|---------|
 | 0 | AutoMap exited 0 (but see the caveat below) |
 | 1 | AutoMap exited non-zero (error 1, aborted 2, missing option value -1; the native code is in `[ERROR] Build failed with exit code <n>`), the exe couldn't start, or a workspace command was refused |
-| 2 | Argument error, from the wrapper (no file argument, more than one, a `.wxsp`, no target, `-ExePath` without a value) or from AutoMap (an unknown option, or `No job or project file specified`; AutoMap itself exits 0 for these) |
+| 2 | Argument error, from the wrapper (no file argument, more than one, a `.wxsp`, no target, `-ExePath` without a value) or from AutoMap (an unknown option, an invalid bundle such as `-tc`, or `No job or project file specified`). AutoMap itself exits 1 for these and builds nothing (2027.1+). It exits 0, and still builds when the bad option comes after the file (through 2026.1). |
 | 3 | AutoMap not found |
 | 4 | File argument doesn't exist |
 
-The wrapper discards AutoMap's stdout and passes stderr through (AutoMap's `[ERROR]` lines), and fails the run with exit 2 when AutoMap reports an unknown option or no file. After exit 0 it scans every `generate.log` written during the run and prints `[INFO]`, `[WARNING]`, or `[ERROR] <w> warning(s), <e> error(s) in Logs/<target>/generate.log`; a `.wacj` gets `<name>-log.txt` instead. Logs older than the run (less a 60-second margin) are skipped. The scan matches the localized markers (`references/cli-reference.md` § Logs). It never changes the exit code.
+The wrapper discards AutoMap's stdout and passes stderr through (AutoMap's `[ERROR]` lines), and fails the run with exit 2 when AutoMap reports an unknown option, an invalid bundle, or no file. After exit 0 it scans every `generate.log` written during the run and prints `[INFO]`, `[WARNING]`, or `[ERROR] <w> warning(s), <e> error(s) in Logs/<target>/generate.log`; a `.wacj` gets `<name>-log.txt` instead. Logs older than the run (less a 60-second margin) are skipped. The scan matches the localized markers (`references/cli-reference.md` § Logs). It never changes the exit code.
 
 **Exit 0 doesn't prove success (through 2026.1).** The native exit code counts only errors after the last target started, so a failed earlier target can exit 0. An error in any target exits 1 (2027.1+).
 
@@ -128,7 +128,7 @@ Related skills: **epublisher** (project files, target names, version gates in `r
 | Symptom | Check |
 |---------|-------|
 | Exit 3, `AutoMap installation not found` | `Find-AutomapInstallation.ps1 -Verbose`; registry `HKLM\SOFTWARE\WebWorks\ePublisher AutoMap\<version>` (or `WOW6432Node`). Or pass `-ExePath`. |
-| `error:  unknown option specified (...)` or `error:  unknown option '<c>' specified.` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` is 2025.1+, so use `-NoDefaults`). AutoMap ignored everything after it; the wrapper exits 2. |
+| `error:  unknown option specified (...)`, `error:  unknown option '<c>' specified.`, or `error:  invalid option combination '<letters>'` on stderr | Not a native option (old wrapper flags `--deploy`, `--no-clean`, `--with-reports`, `--all-targets`, `--verbose` don't exist), or the install predates it (`--skip-reports` is 2025.1+, so use `-NoDefaults`). An invalid combination has an option that takes a value before the end of a bundle: write `-ct <name>`, not `-tc`. The wrapper exits 2. Nothing was built (2027.1+). AutoMap ignored everything after the option, even `-n`, so a file before it was built and may have been deployed (through 2026.1). |
 | `The target "<name>" was not found.` | List names with `parse-stationery.py`, or epublisher `scripts/parse-targets.py`. Comma lists aren't trimmed. |
 | `Target "<name>" is not defined by the job's stationery ...` | Resave the Stationery with that target, or rename or remove the job target |
 | No output next to the `.waj` | It's in the staging folder (see Results) |
